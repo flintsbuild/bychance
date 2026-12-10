@@ -289,7 +289,8 @@ function signUp(initial=null){
 }
 async function openDemoSetup() {
   const existing=await store.current();
-  if(existing?.isGuest && existing.profile?.type && location.hash==='#app' && history.state?.byChanceSeat===sessionKey){
+  if(existing?.isGuest && existing.profile?.type && location.hash==='#app' &&
+    history.state?.byChanceSeat===sessionKey && history.state.demoQuizCompleted===true){
     await enter(existing);
     return;
   }
@@ -305,7 +306,7 @@ async function openDemoSetup() {
       await enter(saved);
       // A reload within this visit can resume an active match or call.
       // Opening the shared invitation again always starts at the prefilled form.
-      history.replaceState({byChanceSeat:sessionKey},'',location.pathname+location.search+'#app');
+      history.replaceState({byChanceSeat:sessionKey,demoQuizCompleted:true},'',location.pathname+location.search+'#app');
     }
   });
 }

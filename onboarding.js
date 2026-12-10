@@ -71,6 +71,11 @@ function page(container, options, mode) {
   let account = options.initialAccount || null;
   let lastEmail = '';
   const draft = createDraft((standaloneProfile ? options.profile : options.initialProfile || account?.profile) || {});
+  if (demoSetup) {
+    // Older demo profiles carried a preassigned result. Each rehearsal starts a fresh quiz.
+    delete draft.quizAnswers;
+    draft.type = '';
+  }
   const root = document.createElement('section');
   root.className = demoSetup ? 'bc-onboard ob-demo-setup' : 'bc-onboard';
   container.replaceChildren(root);
@@ -259,7 +264,7 @@ function page(container, options, mode) {
 
   function details() {
     const form = demoSetup
-      ? heading('Create your profile.', 'Use this demo profile as it is, or change the details before you meet someone.', 'Two-person demo', options.onCancel)
+      ? heading('Create your profile.', 'Review your details, then answer ten quick questions to find people to meet.', 'Two-person demo', options.onCancel)
       : heading(editing ? 'Edit your profile.' : 'Make it yours.',
         editing ? 'Choose what appears on your profile.' : 'Add your photos and a few things someone could ask you about.',
         editing ? 'Profile' : 'Your profile', editing ? options.onCancel : identity);
@@ -270,7 +275,7 @@ function page(container, options, mode) {
     for (const text of new Set([...prompts, draft.prompt])) prompt.add(new Option(text,text));
     bindFields(form, draft);
 
-    if (standaloneProfile) {
+    if (editing) {
       const retake = document.createElement('button');
       retake.type = 'button';
       retake.name = 'retake';
@@ -279,9 +284,9 @@ function page(container, options, mode) {
       form.append(retake);
     }
 
-    const actionLabel = demoSetup ? 'Create profile' : editing ? 'Save changes' : 'Take the quiz';
+    const actionLabel = editing ? 'Save changes' : 'Take the quiz';
     addActions(form, actionLabel, async profile => {
-      if (standaloneProfile) {
+      if (editing) {
         await complete?.(profile);
       } else {
         // Keep drafts editable when the quiz back button returns here.
@@ -289,7 +294,7 @@ function page(container, options, mode) {
         quiz();
       }
     });
-    if (standaloneProfile) {
+    if (editing) {
       form.elements.retake.onclick = () => {
         if (busy || cancelled) return;
         const profile = collect(form, draft);

@@ -53,7 +53,7 @@ Use two phones with camera and microphone permissions on an HTTPS origin. Give e
 node -e "const id=crypto.randomUUID(); for(const seat of ['a','b']) console.log('https://by-chance-social-club.flintbuilds.chatgpt.site/?pair='+id+'&seat='+seat)"
 ```
 
-Open seat **a** on one phone and seat **b** on the other. Each link starts at **Create profile** with a different fictional person filled in: Maya Rivera or Leo Park. Review or edit the name, three photos, bio, interests and conversation prompt. The demo includes quiz answers that the app uses internally to rank introductions. Tap **Create profile** to save the profile in that browser’s dedicated guest account and open **Swipe**. Maya’s feed shows men, and Leo’s shows women.
+Open seat **a** on one phone and seat **b** on the other. Each link opens a prefilled profile for Maya Rivera or Leo Park. Review or edit the name, three photos, bio, interests and conversation prompt, then tap **Take the quiz**. Answer all ten questions and tap **Create profile** to save the profile in that browser’s dedicated guest account and open **Swipe**. Your answers guide recommendations internally. Maya’s feed shows men, and Leo’s shows women.
 
 Refreshing inside the app resumes the current session. Opening the original seat link again returns to the form with that browser’s saved profile. Generate a fresh pair of links for another rehearsal. At the base URL, ordinary signup lets a new member build their own profile and take the quiz.
 
