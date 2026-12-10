@@ -73,6 +73,7 @@ returns jsonb language plpgsql immutable set search_path = '' as $$
 declare
   person_name text := trim(input->>'name');
   person_age integer;
+  interests jsonb := '[]'::jsonb;
 begin
   if jsonb_typeof(input) is distinct from 'object' or octet_length((input - 'photo')::text) > 5000
     or person_name is null or length(person_name) not between 1 and 80 then
@@ -89,7 +90,19 @@ begin
   if coalesce(upper(input->>'type'),'') !~ '^[EI][SN][TF][JP]$' then
     raise exception 'Complete the personality quiz first';
   end if;
+  if jsonb_typeof(input->'interests') = 'array' then
+    select coalesce(jsonb_agg(label order by position), '[]'::jsonb) into interests
+      from (
+        select left(trim(value #>> '{}'),32) as label, position
+        from jsonb_array_elements(input->'interests') with ordinality as item(value,position)
+        where jsonb_typeof(value)='string' and trim(value #>> '{}')<>''
+        order by position limit 5
+      ) chosen;
+  end if;
   return jsonb_build_object(
+    'interests',interests,
+    'prompt',left(trim(coalesce(input->>'prompt','')),100),
+    'answer',left(trim(coalesce(input->>'answer','')),160),
     'name',person_name, 'age',person_age, 'type',upper(input->>'type'),
     'bio',left(coalesce(input->>'bio',''),1000),
     'location',left(coalesce(input->>'location',''),120),

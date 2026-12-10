@@ -4,7 +4,8 @@ self.addEventListener('activate', event => event.waitUntil(self.clients.claim())
 self.addEventListener('push', event => {
   let chance = {};
   try { chance = event.data?.json() || {}; } catch { return; }
-  if (!chance.room || !chance.attempt || Number(chance.expiresAt) <= Date.now()) return;
+  const expires = Number(chance.expiresAt);
+  if (!chance.room || !chance.attempt || !Number.isFinite(expires) || expires <= Date.now()) return;
   event.waitUntil(self.registration.showNotification('Your chance is open', {
     body: 'You and your match can join a three-minute video call now.',
     tag: ['bychance', chance.room, chance.attempt].join('-'),

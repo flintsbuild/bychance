@@ -1,0 +1,13 @@
+{
+  "name": "by-chance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --input-type=module -e \"console.log('Preview args:',process.argv.slice(1),'PORT:',process.env.PORT);const args=process.argv.slice(1);const i=args.indexOf('--port');process.env.PORT=i<0?(process.env.PORT||'5173'):args[i+1];await import('./server.mjs')\" --",
+    "build": "node build.mjs",
+    "start": "node server.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

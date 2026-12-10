@@ -1,4 +1,5 @@
 import { act, enterRoom, freshRoom, generateCode, readRoom } from "../room-engine.js";
+import { compatibility } from "../quiz.js";
 
 const MAX_BODY_BYTES = 512 * 1024;
 const PAIR_PATTERN = /^\/api\/pairs\/([A-Za-z0-9_-]{12,128})\/(a|b)$/;
@@ -59,7 +60,7 @@ function newToken() {
 function bearer(request) {
   const auth = request.headers.get("authorization");
   if (!auth) return null;
-  const match = /^Bearer ([0-9a-f]{64})$/.exec(auth);
+  const match = /^Bearer ([A-Za-z0-9_-]{30,180})$/.exec(auth);
   if (!match) throw problem(401, "Invalid room session.");
   return match[1];
 }
@@ -105,7 +106,68 @@ async function claim(db, profile, pair, seat, suppliedToken) {
   throw problem(503, "Please try entering the room again.");
 }
 
+const TYPES = ["INFJ","INFP","INTJ","INTP","ISFJ","ISFP","ISTJ","ISTP","ENFJ","ENFP","ENTJ","ENTP","ESFJ","ESFP","ESTJ","ESTP"];
+const TERMINAL = new Set(["passed", "closed", "ended"]);
+
+async function matchmake(db, profile, token) {
+  if (!token) throw problem(401, "Start a profile to find someone.");
+  const ticket = await digest(token);
+  const lookup = () => db.prepare("SELECT code FROM chance_seekers WHERE ticket = ?").bind(ticket).first();
+  const resume = code => changeRoom(db, "code", code, room => {
+    enterRoom(room, ticket, profile);
+    return { code, token, snapshot: readRoom(room, ticket).snapshot };
+  });
+  const previous = await lookup();
+  if (previous) {
+    const existing = await resume(previous.code);
+    if (existing && !TERMINAL.has(existing.snapshot.phase)) return existing;
+    await db.prepare("DELETE FROM chance_seekers WHERE ticket = ? AND code = ?").bind(ticket, previous.code).run();
+  }
+  const code = generateCode();
+  const room = freshRoom(code);
+  room.discovery = true;
+  const snapshot = enterRoom(room, ticket, profile, "a");
+  if (!TYPES.includes(snapshot.me.type)) throw problem(400, "Complete the personality quiz first.");
+
+  const ranking = TYPES.flatMap(other => [other, compatibility(snapshot.me.type, other)]);
+  const score = "CASE w.type " + TYPES.map(() => "WHEN ? THEN ?").join(" ") + " ELSE 0 END";
+  // SQLite serializes this batch: an incoming seeker either reserves an
+  // eligible waiter's code or creates an open room before the next seeker.
+  // The contact history survives later searches so passes stay respected.
+  const allocate = db.prepare(`
+    INSERT OR IGNORE INTO chance_seekers (ticket, type, own_code, code, queued_at)
+    VALUES (?, ?, ?, COALESCE((
+      SELECT w.code FROM chance_seekers w
+      WHERE w.waiting = 1 AND w.ticket <> ? AND NOT EXISTS (
+        SELECT 1 FROM chance_introductions h WHERE h.ticket = ? AND h.seen = w.ticket
+      )
+      ORDER BY ${score} DESC, w.queued_at, w.ticket LIMIT 1
+    ), ?), ?)
+  `).bind(ticket, snapshot.me.type, code, ticket, ticket, ...ranking, code, Date.now());
+  const seed = db.prepare(`
+    INSERT INTO chance_rooms (code, version, data)
+    SELECT ?, 1, ? WHERE EXISTS (SELECT 1 FROM chance_seekers WHERE ticket = ? AND code = ?)
+  `).bind(code, JSON.stringify(room), ticket, code);
+  const remember = db.prepare(`
+    INSERT OR IGNORE INTO chance_introductions (ticket, seen)
+    SELECT a.ticket, b.ticket FROM chance_seekers a JOIN chance_seekers b ON a.code = b.code
+    WHERE a.ticket <> b.ticket AND a.code = (SELECT code FROM chance_seekers WHERE ticket = ?)
+  `).bind(ticket);
+  const occupy = db.prepare(`
+    UPDATE chance_seekers SET waiting = 0
+    WHERE code = (SELECT code FROM chance_seekers WHERE ticket = ?) AND
+      (SELECT count(*) FROM chance_seekers s WHERE s.code = chance_seekers.code) > 1
+  `).bind(ticket);
+  await db.batch([allocate, seed, remember, occupy]);
+  const assigned = await lookup();
+  if (!assigned) throw problem(503, "Please try finding a match again.");
+  return resume(assigned.code);
+}
+
 async function handleRoomRequest(request, url, db, body, token) {
+  if (url.pathname === "/api/matchmaker" && request.method === "POST") {
+    return matchmake(db, body.profile, token);
+  }
   const pair = PAIR_PATTERN.exec(url.pathname);
   if (request.method === "POST" && pair) {
     return claim(db, body.profile, pair[1], pair[2], token);
@@ -123,6 +185,7 @@ async function handleRoomRequest(request, url, db, body, token) {
   const memberKey = await digest(sessionToken);
   const result = await changeRoom(db, "code", code, room => {
     if (action === "join") {
+      if (room.discovery) throw problem(403, "Enter through the personality quiz.");
       enterRoom(room, memberKey, body.profile, null);
       return { code, token: sessionToken, snapshot: readRoom(room, memberKey).snapshot };
     }
@@ -188,7 +251,7 @@ async function config(requestUrl, env) {
   } else {
     backend = await probeSupabase(url, key);
   }
-  return { backend, url, key, supabaseUrl: url, supabaseAnonKey: key };
+  return { backend, url, key, supabaseUrl: url, supabaseAnonKey: key, vapidPublicKey: env.VAPID_PUBLIC_KEY || "" };
 }
 
 export async function handleApi(request, env) {

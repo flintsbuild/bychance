@@ -5,3 +5,8 @@ stack.env
 *.key
 node_modules/
 .DS_Store
+.openai/
+dist/
+drizzle/
+!site-backend/drizzle/
+assets.generated.js

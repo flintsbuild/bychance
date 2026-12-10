@@ -4,12 +4,12 @@ export async function createDemoAdapter() {
   const scope = 'bychance.room.' + seat + '.';
   const memory = new Map();
   const read = key => {
-    try { return sessionStorage.getItem(scope + key) ?? memory.get(key); }
+    try { return localStorage.getItem(scope + key) ?? sessionStorage.getItem(scope + key) ?? memory.get(key); }
     catch { return memory.get(key); }
   };
   const save = (key, value) => {
     memory.set(key, value);
-    try { sessionStorage.setItem(scope + key, value); } catch {}
+    try { localStorage.setItem(scope + key, value); } catch {}
   };
   async function request(path, body, token) {
     const headers = {};

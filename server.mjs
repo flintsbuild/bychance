@@ -78,11 +78,11 @@ function findDiscoveryRoom(token, profile) {
 
 async function publicConfig() {
   if (process.env.SUPABASE_URL && process.env.SUPABASE_ANON_KEY) {
-    return {backend:'supabase', url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY};
+    return {backend:'supabase', url: process.env.SUPABASE_URL, key: process.env.SUPABASE_ANON_KEY, vapidPublicKey:process.env.VAPID_PUBLIC_KEY || ''};
   }
   try {
     const config = JSON.parse(await readFile('/tmp/by-chance-supabase-public.json', 'utf8'));
-    return {backend:config.url && config.key ? 'supabase' : 'demo', url: config.url || '', key: config.key || ''};
+    return {backend:config.url && config.key ? 'supabase' : 'demo', url: config.url || '', key: config.key || '', vapidPublicKey:process.env.VAPID_PUBLIC_KEY || config.vapidPublicKey || ''};
   } catch { return {backend:'demo', url: '', key: ''}; }
 }
 

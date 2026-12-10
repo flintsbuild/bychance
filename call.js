@@ -35,6 +35,7 @@ export function mountCall(container, {
         <button type="button" data-action="retry">Try again</button>
         <button type="button" data-action="audio">Use audio only</button>
       </div>
+      <button type="button" class="bc-call-reconnect" data-action="reconnect" hidden>Reconnect</button>
     </div>
     <button type="button" class="bc-call-play" data-action="play" hidden>Tap to hear the call</button>
     <div class="bc-call-controls">
@@ -57,7 +58,8 @@ export function mountCall(container, {
   const deadline = typeof endsAt === 'number' ? endsAt : Date.parse(endsAt);
   const endTime = Math.min(Number.isFinite(deadline) ? deadline : Infinity, Date.now() + CALL_LENGTH);
   const caller = String(selfId) < String(peerId);
-  const session = globalThis.crypto?.randomUUID?.() || String(Math.random());
+  const freshSession = () => globalThis.crypto?.randomUUID?.() || String(Math.random());
+  let session = freshSession();
   let peerSession = null;
   let stream = null;
   let pc = null;
@@ -71,6 +73,11 @@ export function mountCall(container, {
   function show(message) {
     status.textContent = message;
     center.hidden = false;
+  }
+  function connectionError() {
+    if (stopped) return;
+    show('Your devices could not connect. Check your network and try again.');
+    action('reconnect').hidden = false;
   }
   function send(type, fields = {}) {
     return Promise.resolve(adapter.sendSignal(code, {
@@ -120,6 +127,7 @@ export function mountCall(container, {
   function updateConnection() {
     if (!pc || stopped) return;
     if (pc.connectionState === 'connected') {
+      action('reconnect').hidden = true;
       if (remote.srcObject?.getVideoTracks().length) {
         remote.classList.add('bc-call-visible');
         center.hidden = true;
@@ -128,7 +136,7 @@ export function mountCall(container, {
       }
     }
     if (pc.connectionState === 'disconnected') show('Reconnecting to your match…');
-    if (pc.connectionState === 'failed') show('The call could not connect. Try another network and rejoin.');
+    if (pc.connectionState === 'failed') connectionError();
   }
   function peerConnection() {
     if (pc) return pc;
@@ -190,9 +198,7 @@ export function mountCall(container, {
     }
   }
   function signal(payload) {
-    incoming = incoming.then(() => receive(payload)).catch(() => {
-      if (!stopped) show('There was a connection problem. Rejoin the call to try again.');
-    });
+    incoming = incoming.then(() => receive(payload)).catch(connectionError);
     return incoming;
   }
   async function getMedia(audioOnly = false) {
@@ -220,9 +226,7 @@ export function mountCall(container, {
       action('camera').disabled = !media.getVideoTracks().length;
       show('Connecting with ' + peerName + '…');
       sendQuietly('ready', { to: null });
-      incoming = incoming.then(offer).catch(() => {
-        if (!stopped) show('There was a connection problem. Rejoin the call to try again.');
-      });
+      incoming = incoming.then(offer).catch(connectionError);
     } catch (error) {
       if (!stopped) {
         show(permissionMessage(error));
@@ -251,6 +255,14 @@ export function mountCall(container, {
   action('end').onclick = () => finish('hangup');
   action('retry').onclick = () => getMedia();
   action('audio').onclick = () => getMedia(true);
+  action('reconnect').onclick = () => {
+    resetPeer();
+    peerSession = null;
+    session = freshSession();
+    action('reconnect').hidden = true;
+    show('Connecting with ' + peerName + '…');
+    sendQuietly('ready', { to: null });
+  };
   action('play').onclick = async () => {
     try { await remote.play(); action('play').hidden = true; } catch { /* The control stays available. */ }
   };

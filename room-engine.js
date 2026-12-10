@@ -51,6 +51,11 @@ function normalizeProfile(profile) {
   for (const key of ['name', 'age', 'location', 'bio', 'type']) {
     if (profile[key] != null) clean[key] = String(profile[key]).trim().slice(0, 500);
   }
+  clean.prompt = String(profile.prompt || '').trim().slice(0, 100);
+  clean.answer = String(profile.answer || '').trim().slice(0, 160);
+  const interests = Array.isArray(profile.interests) ? profile.interests : [];
+  clean.interests = [...new Set(interests.filter(value => typeof value === 'string')
+    .map(value => value.trim().slice(0, 32)).filter(Boolean))].slice(0, 5);
   if (profile.photo) {
     const photo = String(profile.photo);
     if (photo.length > 230_000) fail(413, 'Please choose a smaller photo.');

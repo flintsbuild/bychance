@@ -2,7 +2,7 @@
 
 By Chance is a mobile dating prototype for two people. Each person answers ten quick personality questions. They see one introduction at a time, can like or pass, and get a match when both choose each other. A match opens a chance to talk on video for three minutes.
 
-Normal signup introduces the person to a compatible participant already waiting, using waiting time to break ties. A participant sees one introduction at a time and can return to their current room. Private invitations and the two-person demo keep their participants together.
+Normal signup introduces the person to a compatible participant already waiting, using waiting time to break ties. A participant sees one introduction at a time and can return to their current room. Private invitations and the two-person demo keep their participants together. Four fictional profiles let participants try swipes before their live introduction. Each profile includes interests, a conversation prompt and a personal answer. Choices on sample cards are practice.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ Use Node.js 22.12 or later. The browser client is included in this repository.
 node server.mjs
 ```
 
-Open http://localhost:3000. Set `PORT` to change the listening port. With no Supabase settings, the local server stores demo rooms in memory. Restarting it clears them.
+You can also use `npm start`. Open http://localhost:3000. Set `PORT` to change the listening port. With no Supabase settings, the local server stores demo rooms in memory. Restarting it clears them.
 
 ## Use Supabase
 
@@ -21,7 +21,7 @@ Supabase Auth gives each browser session an anonymous identity. PostgreSQL store
 ### Hosted Supabase project
 
 1. Enable **Allow anonymous sign-ins** in the project's Authentication settings.
-2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow. The initial migration includes discovery. If you already installed an earlier version that lacks the `bc_find_match` function, apply `supabase/upgrades/open-discovery.sql` once.
+2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow. The initial migration includes discovery. If you already installed an earlier version that lacks the `bc_find_match` function, apply `supabase/upgrades/open-discovery.sql` once. If your earlier installation drops interests and conversation prompts from profiles, apply `supabase/upgrades/profile-details.sql` as well.
 3. Copy the project URL and its publishable key (or legacy anon key). Start the app with both values in its environment.
 
 ```sh
@@ -46,12 +46,16 @@ The script starts PostgreSQL, GoTrue, PostgREST, Realtime and an HTTP gateway. I
 ## Rehearse the two-person flow
 
 1. Use two phones, or two separate browser profiles for a dry run. For actual phones, serve the app at an HTTPS address both phones can open. Camera and microphone access also work on localhost when rehearsing on one computer.
-2. Open the same room on both devices using the two-person demo or the room invitation. Keep each browser on its own participant's link.
-3. Like each other. The app shows the mutual match and waits before inviting the pair to talk. Keep both pages open to see the invitation.
-4. Join on both devices within the invitation window. Allow camera and microphone access. The shared three-minute timer begins when both participants join. Either participant can hang up early.
+2. Choose **Try the demo** and copy the partner link to the second device. Continue as Maya on one device and Leo on the other. Each person can also take the quiz and build their own profile.
+3. Swipe or tap through the four labeled sample profiles. Like the live introduction on each device. The app shows the mutual match and waits before inviting the pair to talk. Keep both pages open to see the invitation.
+4. For a faster pitch, select **Open a demo chance**. Join on both devices within the invitation window. Allow camera and microphone access. The shared three-minute timer begins when both participants join. Either participant can hang up early.
 5. To demonstrate a missed connection, leave the invitation unanswered. After three missed chances, the connection closes.
 
-The short invitation schedule is tuned for a live demonstration. Notifications depend on the page being active. Video travels between browsers over WebRTC. On networks that prevent direct connections, a TURN relay may be needed. Personality scores are playful compatibility estimates.
+The short invitation schedule is tuned for a live demonstration. For the default demo, leave both rooms open to receive invitations. For notifications after the page has closed, follow the [hosted Web Push setup](supabase/push/README.md). Video travels between browsers over WebRTC. On networks that prevent direct connections, a TURN relay may be needed. Personality scores are playful compatibility estimates.
+
+## Worker build
+
+Run `npm ci` followed by `npm run build` to create `dist/server/index.js`. The Worker bundles the same interface and serves the room API in `site-backend/api.js`. Bind a D1 database as `DB` and apply the SQL migrations under `site-backend/drizzle` in order. For a Supabase deployment, supply its URL and publishable key through the Worker environment. A Sites hosting manifest can be supplied in `.openai/hosting.json`.
 
 ## Source
 

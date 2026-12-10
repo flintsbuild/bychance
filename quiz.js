@@ -71,7 +71,9 @@ export function mountQuiz(container, {onComplete, onCancel, initialProfile = {}}
   initialProfile = initialProfile || {};
   const draft = {
     name: initialProfile.name || '', age: initialProfile.age || '',
-    location: initialProfile.location || '', bio: initialProfile.bio || '', photo: initialProfile.photo || ''
+    location: initialProfile.location || '', bio: initialProfile.bio || '', photo: initialProfile.photo || '',
+    interests: Array.isArray(initialProfile.interests) ? initialProfile.interests.join(', ') : '',
+    prompt: initialProfile.prompt || 'A perfect Sunday starts with…', answer: initialProfile.answer || ''
   };
   const answers = [];
   let step = 0;
@@ -149,8 +151,13 @@ export function mountQuiz(container, {onComplete, onCancel, initialProfile = {}}
           <input type="file" name="picture" accept="image/*" aria-label="Choose a profile photo"></label>
         <div class="bcq-pair"><label>First name<input name="name" autocomplete="given-name" required maxlength="35" placeholder="Your name"></label>
         <label>Age<input type="number" inputmode="numeric" name="age" required min="18" max="120" step="1" placeholder="18+"></label></div>
-        <label>Location <small>Optional</small><input name="location" autocomplete="address-level2" maxlength="60" placeholder="City or neighborhood"></label>
-        <label>About you <small>Optional</small><textarea name="bio" maxlength="160" rows="2" placeholder="Something you’d love to talk about…"></textarea></label>
+        <label>Location<input required name="location" autocomplete="address-level2" maxlength="60" placeholder="City or neighborhood"></label>
+        <label>About you<textarea required name="bio" maxlength="160" rows="2" placeholder="Something you’d love to talk about…"></textarea></label>
+        <label>Interests<input required name="interests" maxlength="170" placeholder="Ceramics, hiking, live music" aria-describedby="bcq-interests-help"><small id="bcq-interests-help" class="bcq-field-help">Separate up to five interests with commas.</small></label>
+        <label>Conversation prompt<select name="prompt">
+          <option>A perfect Sunday starts with…</option><option>Ask me about…</option><option>My most spontaneous decision was…</option><option>I could talk for hours about…</option>
+        </select></label>
+        <label>Your answer<textarea required name="answer" maxlength="160" rows="2" placeholder="Give someone a place to start."></textarea></label>
         <p class="bcq-error" role="alert"></p>
         <button class="bcq-primary" type="submit">Finish profile <span aria-hidden="true">→</span></button>
       </form>`;
@@ -168,7 +175,11 @@ export function mountQuiz(container, {onComplete, onCancel, initialProfile = {}}
       }
     }
     showPhoto();
-    for (const key of ['name', 'age', 'location', 'bio']) {
+    const promptSelect = form.elements.prompt;
+    if (!Array.from(promptSelect.options).some(option => option.value === draft.prompt)) {
+      promptSelect.add(new Option(draft.prompt, draft.prompt));
+    }
+    for (const key of ['name', 'age', 'location', 'bio', 'interests', 'prompt', 'answer']) {
       const input = form.elements.namedItem(key);
       input.value = draft[key];
       input.addEventListener('input', () => {
@@ -194,8 +205,16 @@ export function mountQuiz(container, {onComplete, onCancel, initialProfile = {}}
     form.onsubmit = async event => {
       event.preventDefault();
       if (busy) return;
-      if (!draft.name.trim()) {
-        form.elements.name.setCustomValidity('Enter your first name.');
+      for (const key of ['name', 'location', 'bio', 'answer']) {
+        if (!draft[key].trim()) {
+          form.elements.namedItem(key).setCustomValidity('Please fill in this field.');
+          form.reportValidity();
+          return;
+        }
+      }
+      const interests = [...new Set(draft.interests.split(',').map(text => text.trim()).filter(Boolean))];
+      if (!interests.length || interests.length > 5 || interests.some(interest => interest.length > 32)) {
+        form.elements.interests.setCustomValidity('Add one to five interests, up to 32 characters each.');
         form.reportValidity();
         return;
       }
@@ -203,7 +222,7 @@ export function mountQuiz(container, {onComplete, onCancel, initialProfile = {}}
       error.textContent = '';
       try {
         await onComplete?.({name:draft.name.trim(), age:Number(draft.age), location:draft.location.trim(),
-          bio:draft.bio.trim(), type, photo:draft.photo});
+          bio:draft.bio.trim(), interests, prompt:draft.prompt, answer:draft.answer.trim(), type, photo:draft.photo});
       } catch (err) {
         error.textContent = err?.message || 'Couldn’t save your profile. Try again.';
       } finally {
