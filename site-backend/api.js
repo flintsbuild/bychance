@@ -230,6 +230,7 @@ async function probeSupabase(url, key) {
 }
 
 async function config(requestUrl, env) {
+  if (env.BACKEND === "demo") return { backend: "demo", url: "", key: "", vapidPublicKey: "" };
   const url = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, "");
   const key = env.SUPABASE_ANON_KEY || DEFAULT_PUBLISHABLE_KEY;
   const pair = requestUrl.searchParams.get("pair");
@@ -265,9 +266,9 @@ export async function handleApi(request, env) {
       const origin = request.headers.get("origin");
       if (origin && origin !== url.origin) throw problem(403, "Open the demo to use this room.");
     }
-    if (!env.DB) throw problem(503, "The room database is unavailable.");
     const token = bearer(request);
     const body = request.method === "POST" ? await readBody(request) : {};
+    if (!env.DB) throw problem(503, "The room database is unavailable.");
     return response(await handleRoomRequest(request, url, env.DB, body, token));
   } catch (error) {
     const status = Number.isInteger(error.status) ? error.status : 500;

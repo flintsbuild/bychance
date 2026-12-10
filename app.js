@@ -30,7 +30,7 @@ let toastTimer;
 function toast(message){const el=document.querySelector('#toast');el.textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',4500)}
 function clearCurrent(){subscription?.(); subscription=null;call?.stop();call=null;deckCleanup?.();deckCleanup=null;screenKey='';buffered.length=0;document.body.classList.remove('call-mode')}
 function home(){
- app.innerHTML='<div class="shell"><section class="hero"><div class="hero-copy"><span class="eyebrow">'+icon('sparkle',15)+' Serendipitous dating</span><h1>Leave it to<br> <em>chance.</em></h1><p class="hero-lead">Meet through personality, skip the small talk, and take a chance on a three-minute video call.</p><div class="hero-actions">'+btn('quiz','Find my type','primary','sparkle')+btn('demo','Try the demo','secondary','video')+'</div><div class="meta">'+icon('clock',15)+' 10 questions <span aria-hidden="true">·</span> About 2 minutes</div></div><figure class="poster"><img src="/images/dice.webp" alt="Two hand-drawn heart dice tumbling through a lavender sky"><figcaption><span>✦ &nbsp; By Chance Social Club</span><i>Est. by luck</i></figcaption></figure></section><section id="how" class="how-section"><h2>How it works</h2><div class="steps">'+[
+ app.innerHTML='<div class="shell"><section class="hero"><div class="hero-copy"><span class="eyebrow">'+icon('sparkle',15)+' Serendipitous dating</span><h1>Leave it to<br> <em>chance.</em></h1><p class="hero-lead">Meet through personality, skip the small talk, and take a chance on a three-minute video call.</p><div class="hero-actions">'+btn('quiz','Find my type','primary','sparkle')+btn('demo','Try the demo','secondary','video')+'</div><div class="meta">'+icon('clock',15)+' 10 questions <span aria-hidden="true">·</span> About 2 minutes</div></div><figure class="poster"><img src="/images/dice.webp" alt="Two hand-drawn heart dice tumbling through a lavender sky"><figcaption><span>✦ &nbsp; One match at a time</span><i>Three-minute calls</i></figcaption></figure></section><section id="how" class="how-section"><h2>How it works</h2><div class="steps">'+[
  ['sparkle','Find your type','Ten quick questions uncover the personality behind your profile.'],['cards','Meet your match','Discover one person at a time. A mutual like opens a connection.'],['video','Catch your chance','When the invite lands, you have three minutes to meet face to face.']
  ].map(([i,t,p])=>'<article class="step"><div class="step-heading"><span class="icon-tile">'+icon(i,24)+'</span><h3>'+t+'</h3></div><p>'+p+'</p></article>').join('')+'</div></section></div>';
 }
@@ -64,6 +64,15 @@ async function watch(code){
  const snapshot=await adapter.state(code);remember(sessionKey(),code);render(snapshot);
  subscription=adapter.subscribe(code,render,payload=>{if(call) void call.signal(payload);else if(buffered.length<150) buffered.push(payload)});
 }
+function showMyProfile(){
+ const p=state?.me;
+ if(!p)return;
+ const modal=document.createElement('dialog');modal.className='my-profile';
+ const details=[p.bio,p.interests?.join(' · '),p.prompt,p.answer].filter(Boolean);
+ modal.innerHTML='<form method="dialog"><button class="secondary" aria-label="Close profile">Close</button></form><div class="profile-heading"><span class="profile-type">'+escape(p.type)+'</span><h2>'+escape(p.name)+', '+escape(p.age)+'</h2><span>'+escape(p.location)+'</span></div>'+details.map(line=>'<p>'+escape(line)+'</p>').join('');
+ if(p.photo && (/^\/images\/[a-z0-9._-]+$/i.test(p.photo)||/^data:image\/jpeg;base64,/.test(p.photo))){const photo=new Image();photo.className='self-photo';photo.src=p.photo;photo.alt='Your profile photo';modal.prepend(photo)}
+ document.body.append(modal);modal.addEventListener('close',()=>modal.remove(),{once:true});modal.showModal();
+}
 function invite(){
  const url=linkFor(seat==='a'?'b':'a');
  const show=()=>{const el=document.querySelector('.stage-body')||document.querySelector('.stage');if(!el)return;let field=el.querySelector('.invite-box');if(!field){field=document.createElement('div');field.className='invite-box';el.append(field)}field.textContent=url;};
@@ -74,7 +83,7 @@ function waiting(){
  app.innerHTML=card('A little anticipation.',desc,pair?btn('invite','Copy partner link','primary','link'):'','Waiting for an introduction');
 }
 function deck(s){
- app.innerHTML=stage('<div id="deck"></div>');
+ app.innerHTML=stage('<div class="stage-top"><span class="eyebrow">'+icon('cards',16)+' Discover</span>'+btn('self','My profile','text-btn')+'</div><div id="deck"></div>');
  deckCleanup=mountDeck(document.querySelector('#deck'),{me:s.me,peer:s.peer,seat:seat||'single',pair:pair||s.room,onPeerSwipe:liked=>perform(()=>adapter.swipe(room,liked)),onWaiting:waiting});
 }
 function render(s){
@@ -120,7 +129,8 @@ async function perform(action){
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-do]');if(!b)return;
  const a=b.dataset.do;
- if(a==='quiz')quiz();
+ if(a==='self')showMyProfile();
+ else if(a==='quiz')quiz();
  else if(a==='new'||a==='demo')freshDemo();
  else if(a==='sample')void perform(()=>begin(samples[seat]));
  else if(a==='invite')invite();

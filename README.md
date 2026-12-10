@@ -1,5 +1,7 @@
 # By Chance
 
+[Open the live app](https://by-chance-social-club.flintbuilds.chatgpt.site/). The public app uses hosted Supabase Auth, PostgreSQL and Realtime. Select **Try the demo** to create a fresh pair of participant links.
+
 By Chance is a mobile dating prototype for two people. Each person answers ten quick personality questions. They see one introduction at a time, can like or pass, and get a match when both choose each other. A match opens a chance to talk on video for three minutes.
 
 Normal signup introduces the person to a compatible participant already waiting, using waiting time to break ties. A participant sees one introduction at a time and can return to their current room. Private invitations and the two-person demo keep their participants together. Four fictional profiles let participants try swipes before their live introduction. Each profile includes interests, a conversation prompt and a personal answer. Choices on sample cards are practice.
@@ -21,7 +23,7 @@ Supabase Auth gives each browser session an anonymous identity. PostgreSQL store
 ### Hosted Supabase project
 
 1. Enable **Allow anonymous sign-ins** in the project's Authentication settings.
-2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow. The initial migration includes discovery. If you already installed an earlier version that lacks the `bc_find_match` function, apply `supabase/upgrades/open-discovery.sql` once. If your earlier installation drops interests and conversation prompts from profiles, apply `supabase/upgrades/profile-details.sql` as well.
+2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow. The initial migration includes discovery. If you already installed an earlier version that lacks the `bc_find_match` function, apply `supabase/upgrades/open-discovery.sql` once. The client also supports profile details on the original schema. The optional `supabase/upgrades/profile-details.sql` stores them in separate JSON fields.
 3. Copy the project URL and its publishable key (or legacy anon key). Start the app with both values in its environment.
 
 ```sh
@@ -55,7 +57,9 @@ The short invitation schedule is tuned for a live demonstration. For the default
 
 ## Worker build
 
-Run `npm ci` followed by `npm run build` to create `dist/server/index.js`. The Worker bundles the same interface and serves the room API in `site-backend/api.js`. Bind a D1 database as `DB` and apply the SQL migrations under `site-backend/drizzle` in order. For a Supabase deployment, supply its URL and publishable key through the Worker environment. A Sites hosting manifest can be supplied in `.openai/hosting.json`.
+Run `npm ci` followed by `npm run build` to create `dist/server/index.js`. The Worker serves the same mobile interface and uses hosted Supabase. To use your own project, configure `SUPABASE_URL` and `SUPABASE_ANON_KEY` on the Worker.
+
+For a separate rehearsal deployment backed by D1, set `BACKEND=demo`, bind the database as `DB` and apply the migrations under `site-backend/drizzle` in order. A Sites hosting manifest can be supplied in `.openai/hosting.json`.
 
 ## Source
 

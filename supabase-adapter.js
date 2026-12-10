@@ -1,4 +1,42 @@
 let library;
+const profileCapability = new Map();
+const packedBioPrefix = "~by-chance-profile/1~";
+
+// Older database installs store just bio, location and photo. Lengths preserve
+// punctuation, emoji and line breaks without JSON escaping inflating the bio.
+function packDetails(profile) {
+  const interests = (profile.interests || []).slice(0, 5).map(String);
+  if (!interests.length && !profile.prompt && !profile.answer) return profile;
+  const parts = [profile.bio || "", profile.prompt || "", profile.answer || "", ...interests];
+  const header = parts.map(part => part.length).join(",");
+  const bio = packedBioPrefix + header + ":" + parts.join("");
+  // The form limits guarantee <700 characters in the 1,000-character legacy column.
+  if ([...bio].length > 1000) throw new Error("Shorten your profile to fit this version of By Chance.");
+  return { ...profile, bio };
+}
+
+function unpackDetails(person) {
+  if (!person?.bio?.startsWith(packedBioPrefix)) return person;
+  const encoded = person.bio.slice(packedBioPrefix.length);
+  const separator = encoded.indexOf(":");
+  const header = encoded.slice(0, separator);
+  if (separator < 0 || !/^\d+(?:,\d+){2,7}$/.test(header)) return person;
+  const lengths = header.split(",").map(Number);
+  const text = encoded.slice(separator + 1);
+  if (lengths.reduce((sum, length) => sum + length, 0) !== text.length) return person;
+  let cursor = 0;
+  const [bio, prompt, answer, ...interests] = lengths.map(length => {
+    const part = text.slice(cursor, cursor + length);
+    cursor += length;
+    return part;
+  });
+  return { ...person, bio, prompt, answer, interests };
+}
+
+function unpackState(snapshot) {
+  if (!snapshot?.me) return snapshot;
+  return { ...snapshot, me: unpackDetails(snapshot.me), peer: unpackDetails(snapshot.peer) };
+}
 
 /** Load the vendored UMD client only when a Supabase deployment is configured. */
 async function loadClient() {
@@ -46,7 +84,26 @@ export async function createSupabaseAdapter({ url, key, sessionKey = "guest", re
     return data;
   }
 
-  const request = (action, fields = {}) => rpc("bc_room", { action, ...fields });
+  async function wireProfile(profile) {
+    if (!profile.interests?.length && !profile.prompt && !profile.answer) return profile;
+    if (!profileCapability.has(endpoint)) {
+      const query = client.rpc("bc_profile_version").then(({ data, error }) => {
+        if (error?.code === "PGRST202") return false;
+        if (error) throw new Error(error.message);
+        return data >= 2;
+      }).catch(error => {
+        profileCapability.delete(endpoint);
+        throw error;
+      });
+      profileCapability.set(endpoint, query);
+    }
+    return (await profileCapability.get(endpoint)) ? profile : packDetails(profile);
+  }
+
+  const request = async (action, fields = {}) => {
+    if (fields.profile) fields = { ...fields, profile: await wireProfile(fields.profile) };
+    return unpackState(await rpc("bc_room", { action, ...fields }));
+  };
 
   function subscribe(code, onUpdate, onSignal = () => {}, onError = () => {}) {
     let active = true;
@@ -68,7 +125,7 @@ export async function createSupabaseAdapter({ url, key, sessionKey = "guest", re
           const result = await request("sync", { room_code: code, after_id: lastSignal, known_revision: revision });
           if (!active) break;
           if (result.state) {
-            onUpdate(result.state);
+            onUpdate(unpackState(result.state));
             revision = result.revision;
           }
           for (const { id, payload } of result.signals) {
@@ -104,7 +161,7 @@ export async function createSupabaseAdapter({ url, key, sessionKey = "guest", re
   }
 
   return {
-    findMatch: profile => rpc("bc_find_match", { profile }),
+    findMatch: async profile => rpc("bc_find_match", { profile: await wireProfile(profile) }),
     savePushSubscription: (room_code, subscription) => rpc("bc_push_save", { room_code, subscription }),
     createRoom: profile => request("create", { profile }),
     joinRoom: (room_code, profile) => request("join", { room_code, profile }),

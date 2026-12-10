@@ -40,3 +40,10 @@ begin
     'photo',coalesce(input->>'photo','')
   );
 end $$;
+
+-- Clients with the early schema use a compact compatibility format for card details.
+create or replace function public.bc_profile_version() returns integer
+language sql immutable set search_path = '' as $$ select 2 $$;
+revoke all on function public.bc_profile_version() from public, anon;
+grant execute on function public.bc_profile_version() to authenticated;
+notify pgrst, 'reload schema';
