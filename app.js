@@ -86,7 +86,14 @@ function deck(s){
  app.innerHTML=stage('<div class="stage-top"><span class="eyebrow">'+icon('cards',16)+' Discover</span>'+btn('self','My profile','text-btn')+'</div><div id="deck"></div>');
  deckCleanup=mountDeck(document.querySelector('#deck'),{me:s.me,peer:s.peer,seat:seat||'single',pair:pair||s.room,onPeerSwipe:liked=>perform(()=>adapter.swipe(room,liked)),onWaiting:waiting});
 }
+function restoreDemoDetails(profile){
+ if(!pair||!profile)return profile;
+ const original=Object.values(samples).find(p=>p.name===profile.name && p.type===profile.type && p.photo===profile.photo && p.bio===profile.bio);
+ if(!original)return profile;
+ return {...profile,interests:profile.interests?.length?profile.interests:original.interests,prompt:profile.prompt||original.prompt,answer:profile.answer||original.answer};
+}
 function render(s){
+ s={...s,me:restoreDemoDetails(s.me),peer:restoreDemoDetails(s.peer)};
  state=s;
  const k=[s.phase,s.me.id,s.peer?.id||'',s.mySwipe,s.attempt,s.callEndsAt].join('|');
  if(k===screenKey)return;
