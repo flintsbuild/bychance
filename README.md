@@ -2,7 +2,7 @@
 
 [Open By Chance](https://by-chance-social-club.flintbuilds.chatgpt.site/) on a phone to create a profile, discover people by personality, and see your matches. The live app uses Supabase Auth, PostgreSQL and Realtime.
 
-Choose a username, add up to three photos and a conversation prompt, then answer ten multiple-choice questions. Discover shows one profile at a time. You can keep browsing after a match and revisit connections in Matches. The rehearsal feed includes fictional people with generated portraits. Their simulated responses are separate from real mutual likes and calls.
+Choose a username, add up to three photos and a conversation prompt, then answer ten multiple-choice questions. The **Swipe** tab shows one profile at a time. You can keep browsing after a match and revisit connections in Matches. The rehearsal feed includes fictional people with generated portraits. Their simulated responses are separate from real mutual likes and calls.
 
 Real profiles enter a private directory once published. The service checks the current access token with Supabase, recommends people by personality, and grants each participant their invitation after both have liked each other. A match can receive up to three randomly timed opportunities for a three-minute video call. The two-person invitation route isolates the participants in a dedicated room.
 
@@ -53,7 +53,7 @@ Use two phones with camera and microphone permissions on an HTTPS origin. Give e
 node -e "const id=crypto.randomUUID(); for(const seat of ['a','b']) console.log('https://by-chance-social-club.flintbuilds.chatgpt.site/?pair='+id+'&seat='+seat)"
 ```
 
-Open one link on each phone, choose the sample profiles, and like each other. Keep the pages open to receive the invitation. The demo control can open a chance immediately. Once both participants join, they share one three-minute deadline. Either person can hang up early. Leave all three invitations unanswered to see a connection close.
+Open one link on each phone. Each participant signs up, chooses their own profile details and photos, and answers the quiz. Both participants open **Swipe** and like their partner. Their connection appears in **Matches**; tap it and choose **Open a demo chance** to send the invitation immediately. Keep both pages open. Once both participants join, they share one three-minute deadline. Either person can hang up early. Leave all three invitations unanswered to see a connection close.
 
 For alerts after a page closes, see [hosted Web Push setup](supabase/push/README.md). Video travels between browsers over WebRTC. Some networks require a TURN relay. The personality score is a playful compatibility estimate.
 

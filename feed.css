@@ -45,3 +45,11 @@
 .bcf-quote p{margin:0;font:400 21px/1.25 'Instrument Serif',Georgia,serif}
 @media(max-width:360px){.bcf-info{display:block}.bcf-more{min-height:32px}.bcf-picture{height:36svh;min-height:210px}.bcf-name{font-size:36px}}
 @media(max-height:670px) and (min-width:361px){.bcf-picture{min-height:185px;height:35svh}.bcf-info{padding-block:10px}.bcf-actions{margin-top:8px}.bcf-status{margin-top:6px}}
+.bcf-thumbs{display:flex;gap:9px;margin:10px 0 2px;padding:2px}
+.bcf-thumb{display:grid;place-items:center;background:#fffaf3;border:2px solid transparent;cursor:pointer;padding:2px;width:51px;height:51px;border-radius:10px}
+.bcf-thumb img{width:100%;height:100%;border-radius:6px;object-fit:cover}
+.bcf-thumb[aria-pressed=true]{border-color:var(--bcf-ink)}
+.bcf-fit{margin:18px 0 0;padding:15px 16px;border-radius:14px;background:#ece5f1;color:#443548}
+.bcf-fit h3{margin:0 0 6px;font:600 15px/1.25 'DM Sans',system-ui,sans-serif}
+.bcf-fit-types{font:600 12px/1.4 'DM Sans',system-ui,sans-serif;color:#65546c}
+.bcf-fit p{margin:7px 0 0;font-size:14px;line-height:1.5}

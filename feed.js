@@ -110,7 +110,7 @@ function glyph(key,size) {
   return mark;
 }
 function safePhoto(value) {
-  return typeof value === 'string' && (/^\/images\/(?:[\w-]+\/)*[\w.-]+\.(?:webp|png|jpe?g)$/i.test(value) || /^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(value)) ? value : '';
+  return typeof value === 'string' && (/^\/images\/(?:[\w-]+\/)*[\w.-]+\.(?:webp|png|jpe?g)$/i.test(value) || /^data:image\/(?:jpeg|png|webp);base64,[a-z0-9+/=]+$/i.test(value)) ? value : '';
 }
 function picture(person,caption=false) {
   const box=node('div','bcf-picture');
@@ -118,16 +118,65 @@ function picture(person,caption=false) {
   const monogram=node('span','bcf-monogram',(person.name||'?').slice(0,1));
   monogram.setAttribute('aria-hidden','true');
   box.append(monogram);
-  const src=safePhoto(person.photo);
+  const src=safePhoto(person.photo) || safePhoto(person.photos?.[0]);
   if (src) {
     const img=node('img','bcf-image');
-    img.alt=caption?'Profile photo of '+person.name:'';
+    img.alt=typeof caption==='string' ? caption : caption ? 'Profile photo of '+person.name : '';
     img.src=src;
     img.draggable=false;
     img.onerror=()=>img.remove();
     box.append(img);
   }
   return box;
+}
+function photoGallery(person) {
+  const gallery=node('div','bcf-gallery');
+  const sources=Array.isArray(person.photos) ? person.photos : [];
+  const photos=[...new Set([person.photo,...sources].map(safePhoto).filter(Boolean))].slice(0,3);
+  if(photos.length<2) {
+    gallery.append(picture({...person,photo:photos[0]},true));
+    return gallery;
+  }
+  const image=node('div','bcf-gallery-view');
+  const thumbs=node('div','bcf-thumbs');
+  thumbs.setAttribute('role','group');
+  thumbs.setAttribute('aria-label','Profile photos');
+  const controls=photos.map((src,index)=>{
+    const control=node('button','bcf-thumb');
+    control.type='button';
+    control.setAttribute('aria-label','Show photo '+(index+1)+' of '+photos.length);
+    const thumb=node('img','');thumb.alt='';thumb.src=src;control.append(thumb);
+    control.onclick=()=>select(index);
+    thumbs.append(control);
+    return control;
+  });
+  function select(index) {
+    image.replaceChildren(picture({...person,photo:photos[index]},person.name+'’s profile photo '+(index+1)+' of '+photos.length));
+    controls.forEach((control,i)=>control.setAttribute('aria-pressed',String(i===index)));
+  }
+  select(0);
+  gallery.append(image,thumbs);
+  return gallery;
+}
+function personalityFit(me,person) {
+  const mine=String(me.type||'').toUpperCase();
+  const theirs=String(person.type||'').toUpperCase();
+  if(![mine,theirs].every(type=>/^[IE][NS][FT][PJ]$/.test(type)))return null;
+  let reason;
+  if(mine[1]===theirs[1]) {
+    reason=mine[1]==='N'?'You both tend to notice patterns and possibilities, which gives you a natural place to start a conversation.':'You both tend to notice the details. Swapping stories about a place or experience could be an easy opener.';
+  } else if(mine[0]!==theirs[0]) {
+    reason='One of you tends to think out loud and the other likes a moment to reflect. Those different rhythms can leave room for both perspectives.';
+  } else if(mine[2]!==theirs[2]) {
+    reason='One of you starts with the reasoning behind a choice, while the other starts with how people feel about it. Each brings a different question to the conversation.';
+  } else if(mine[3]!==theirs[3]) {
+    reason='One of you likes a plan, while the other enjoys keeping options open. A loosely planned date could suit both styles.';
+  } else {
+    reason=mine[0]==='I'?'You both tend to prefer quieter conversations. A one-on-one call could be a comfortable way to meet.':'You both tend to think things through in conversation. Sharing a new idea could be an easy way to break the ice.';
+  }
+  const section=node('section','bcf-fit');
+  section.append(node('h3','','Personality fit'), node('div','bcf-fit-types','You · '+mine+'   /   '+person.name+' · '+theirs), node('p','',reason));
+  return section;
 }
 function button(label,cls,symbol) {
   const el=node('button',cls);
@@ -165,7 +214,7 @@ export function mountFeed(container, {me={}, peer=null, candidates=[], scope, id
     const closer=button('Close','bcf-close','close');
     closer.onclick=closeDetail;
     top.append(badge,closer);
-    const image=picture(person,true);
+    const image=photoGallery(person);
     const title=node('h2','',person.name+', '+person.age);
     const meta=node('p','bcf-details-meta',[person.location,person.type].filter(Boolean).join(' · '));
     body.append(top,image,title,meta);
@@ -178,6 +227,8 @@ export function mountFeed(container, {me={}, peer=null, candidates=[], scope, id
     if(person.prompt && person.answer) {
       const quote=node('div','bcf-quote');quote.append(node('h3','',person.prompt),node('p','',person.answer));body.append(quote);
     }
+    const fit=personalityFit(me,person);
+    if(fit)body.append(fit);
     dialog.append(body);
     const active=dialog;
     dialog.addEventListener('close',()=>{active.remove();if(dialog===active)dialog=null;},{once:true});

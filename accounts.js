@@ -60,7 +60,19 @@ function valid(result) {
 // checks. Auth metadata contains only opaque pointers, keeping photos out of JWTs.
 export async function createAccountStore({url,key,sessionKey="discovery",backend}) {
   if (!url || !key || backend === "demo") return deviceStore(sessionKey);
-  const client = await openSupabaseClient({url,key,sessionKey,rememberSession:true,detectSessionInUrl:sessionKey==="discovery"});
+  const params = new URLSearchParams(location.search);
+  const pair = params.get("pair");
+  const seat = params.get("seat");
+  const invited = /^[a-zA-Z0-9_-]{12,96}$/.test(pair || "") &&
+    (seat === "a" || seat === "b") && sessionKey === pair + "-" + seat;
+  const confirmationUrl = new URL("/", location.origin);
+  if (invited) {
+    confirmationUrl.searchParams.set("pair", pair);
+    confirmationUrl.searchParams.set("seat", seat);
+  }
+  const client = await openSupabaseClient({
+    url, key, sessionKey, rememberSession:true, detectSessionInUrl:sessionKey === "discovery" || invited
+  });
   const listeners = new Set();
   let pending = Promise.resolve();
   let cached = null;
@@ -137,7 +149,7 @@ export async function createAccountStore({url,key,sessionKey="discovery",backend
   return {
     client, supportsEmail:true, current, accessToken, getAccessToken:accessToken,
     async signUp(email,password) {
-      const result = valid(await client.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:new URL("/",location.origin).href}}));
+      const result = valid(await client.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:confirmationUrl.href}}));
       if (!result.session) return {account:null,needsConfirmation:true};
       return {account:notify(await current(true)),needsConfirmation:false};
     },

@@ -73,7 +73,9 @@ function page(container, options, editing) {
     root.innerHTML = '<div class="ob-top"><button class="ob-back" type="button" aria-label="Go back">←</button><span></span></div><header class="ob-intro"><h1 tabindex="-1"></h1><p></p></header><form class="ob-form"></form>';
     root.classList.remove('ob-auth-screen');
     root.querySelector('.ob-top span').textContent = label;
-    root.querySelector('.ob-back').onclick = () => { if (!busy) back?.(); };
+    const backButton = root.querySelector('.ob-back');
+    backButton.hidden = !back;
+    backButton.onclick = () => { if (!busy) back?.(); };
     root.querySelector('h1').textContent = title;
     root.querySelector('.ob-intro p').textContent = detail;
     root.querySelector('h1').focus({preventScroll:true});

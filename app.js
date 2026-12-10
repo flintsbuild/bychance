@@ -23,8 +23,8 @@ const activePhases = new Set(['matched','ringing','connecting','calling']);
 const terminalPhases = new Set(['closed','ended','passed']);
 const tabs = { swipe:['Swipe','cards'], matches:['Matches','heart'], profile:['Your Profile','users'] };
 let config, store, account, backend, directory, feed, cleanupPage, call, modal;
-let tab='swipe', candidates=[], pendingMatches=[], eligibleRoom=null, directoryBusy=false, editMode=false;
-let directoryTimer, toastTimer, callRoom=null, roomProblem='', editingGeneration=0;
+let tab='swipe', candidates=[], pendingMatches=[], eligibleRoom=null, directoryBusy=false;
+let directoryTimer, toastTimer, callRoom=null, roomProblem='';
 
 function html(value) {
   return String(value ?? '').replace(/[&<>"']/g, char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -73,7 +73,7 @@ function drawNotice(){
   }else notice.replaceChildren();
 }
 function clearPage(){
-  feed?.();feed=null;cleanupPage?.();cleanupPage=null;editMode=false;editingGeneration++;
+  feed?.();feed=null;cleanupPage?.();cleanupPage=null;
 }
 function openTab(next){
   if(!account?.profile || !tabs[next] || call)return;
@@ -148,7 +148,7 @@ function showProfile(){
     '<section class="profile-section"><h2>Account</h2><p>'+html(accountInfo)+'</p><div class="btn-row">'+accountActions+'</div></section>';
 }
 function editProfile(){
-  clearPage();editMode=true;
+  clearPage();
   cleanupPage=mountProfileEditor(app,{profile:account.profile,onCancel:()=>openTab('profile'),onSave:async profile=>{
     account=await store.saveProfile(profile);updateHeader();openTab('profile');toast('Profile saved.');
     if(directory)await directory.publish(profile);
