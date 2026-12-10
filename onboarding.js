@@ -272,7 +272,7 @@ function page(container, options, mode) {
 
     if (standaloneProfile) {
       const retake = document.createElement('button');
-      retake.type = 'submit';
+      retake.type = 'button';
       retake.name = 'retake';
       retake.className = 'ob-text';
       retake.textContent = 'Update quiz answers';
@@ -290,10 +290,7 @@ function page(container, options, mode) {
       }
     });
     if (standaloneProfile) {
-      const normalSubmit = form.onsubmit;
-      form.onsubmit = event => {
-        if (event.submitter?.name !== 'retake') return normalSubmit(event);
-        event.preventDefault();
+      form.elements.retake.onclick = () => {
         if (busy || cancelled) return;
         const profile = collect(form, draft);
         if (!profile) return;
