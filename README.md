@@ -2,9 +2,9 @@
 
 [Open By Chance](https://by-chance-social-club.flintbuilds.chatgpt.site/) on a phone to create a profile, discover people by personality, and see your matches. The live app uses Supabase Auth, PostgreSQL and Realtime.
 
-Choose a username, add up to three photos and a conversation prompt, then answer ten multiple-choice questions. The **Swipe** tab shows one profile at a time. You can keep browsing after a match and revisit connections in Matches. The rehearsal feed includes fictional people with generated portraits. Their simulated responses are separate from real mutual likes and calls.
+Choose a username, gender and discovery preference, add up to three photos and a conversation prompt, then answer ten multiple-choice questions. The **Swipe** tab shows one profile at a time. You can keep browsing after a match and revisit connections in Matches. The rehearsal feed includes fictional people with generated portraits. Their simulated responses are separate from real mutual likes and calls.
 
-Real profiles enter a private directory once published. The service checks the current access token with Supabase, recommends people by personality, and grants each participant their invitation after both have liked each other. A match can receive up to three randomly timed opportunities for a three-minute video call. The two-person invitation route isolates the participants in a dedicated room.
+Real profiles enter a private directory once published. The service checks the current access token with Supabase, filters for reciprocal discovery preferences, then recommends people by personality. Both people receive an invitation after they like each other. A match can receive up to three randomly timed opportunities for a three-minute video call. The two-person invitation route isolates the participants in a dedicated room.
 
 ## Run locally
 
@@ -23,7 +23,7 @@ Supabase Auth supports anonymous guest profiles and email accounts. Email confir
 ### Hosted Supabase project
 
 1. Enable **Allow anonymous sign-ins** in the project's Authentication settings.
-2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow. The initial migration includes discovery. If you already installed an earlier version that lacks the `bc_find_match` function, apply `supabase/upgrades/open-discovery.sql` once. The client also supports profile details on the original schema. The optional `supabase/upgrades/profile-details.sql` stores them in separate JSON fields.
+2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow. The initial migration includes discovery. If you already installed an earlier version that lacks the `bc_find_match` function, apply `supabase/upgrades/open-discovery.sql` once. The client also supports profile details on the original schema. The optional `supabase/upgrades/profile-details.sql` stores them in separate JSON fields. An existing deployment using the SQL discovery queue can apply `supabase/upgrades/discovery-preferences.sql` to screen reciprocal preferences there as well.
 3. Copy the project URL and its publishable key (or legacy anon key). Start the app with both values in its environment.
 
 ```sh
@@ -53,7 +53,9 @@ Use two phones with camera and microphone permissions on an HTTPS origin. Give e
 node -e "const id=crypto.randomUUID(); for(const seat of ['a','b']) console.log('https://by-chance-social-club.flintbuilds.chatgpt.site/?pair='+id+'&seat='+seat)"
 ```
 
-Open one link on each phone. Each participant signs up, chooses their own profile details and photos, and answers the quiz. Both participants open **Swipe** and like their partner. Their connection appears in **Matches**; tap it and choose **Open a demo chance** to send the invitation immediately. Keep both pages open. Once both participants join, they share one three-minute deadline. Either person can hang up early. Leave all three invitations unanswered to see a connection close.
+Open seat **a** on the first phone to play Maya Rivera and seat **b** on the second to play Leo Park. The first opening saves the fictional person’s completed profile, three pictures and personality type in a dedicated guest account, then opens **Swipe**. Maya’s feed shows men, and Leo’s feed shows women. Refreshing the same browser restores that guest. For another pair of browsers, generate two fresh links. Ordinary signup at the base URL still lets a new person create their own profile and take the quiz.
+
+After both seats open, like each other on **Swipe**. Open the connection in **Matches** and tap **Open a demo chance** to send the invitation immediately. Keep both pages open and allow camera and microphone access. The shared three-minute timer starts when both people join. Either person can hang up early. Leave all three invitations unanswered to see the connection close.
 
 For alerts after a page closes, see [hosted Web Push setup](supabase/push/README.md). Video travels between browsers over WebRTC. Some networks require a TURN relay. The personality score is a playful compatibility estimate.
 

@@ -31,6 +31,8 @@ begin
       ) chosen;
   end if;
   return jsonb_build_object(
+    'gender',case when input->>'gender' in ('woman','man','nonbinary') then input->>'gender' end,
+    'showMe',case when input->>'showMe' in ('men','women','everyone') then input->>'showMe' end,
     'interests',interests,
     'prompt',left(trim(coalesce(input->>'prompt','')),100),
     'answer',left(trim(coalesce(input->>'answer','')),160),

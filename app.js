@@ -1,7 +1,8 @@
 import {icon} from './icons.js';
 import {mountOnboarding, mountProfileEditor} from './onboarding.js';
 import {mountFeed, getFeedMatches} from './feed.js';
-import {createAccountStore} from './accounts.js';
+import {createAccountStore, initializeDemoSeat} from './accounts.js';
+import {getDemoPersona} from './demo-personas.js';
 import {createSupabaseAdapter} from './supabase-adapter.js';
 import {createDemoAdapter} from './demo-adapter.js';
 import {createDirectory} from './directory.js';
@@ -16,7 +17,9 @@ const header = document.querySelector('#header-action');
 const params = new URLSearchParams(location.search);
 const seat = params.get('seat');
 const pair = ['a','b'].includes(seat) && /^[a-zA-Z0-9_-]{12,96}$/.test(params.get('pair') || '') ? params.get('pair') : null;
-const sessionKey = pair ? pair+'-'+seat : 'discovery';
+// Demo roles use their own accounts and rooms even on a browser with a personal profile.
+const sessionKey = pair ? 'seeded:'+pair+'-'+seat : 'discovery';
+const privateRoomKey = pair ? 'cast2_'+pair : null;
 const rooms = new Map();
 const directoryRooms = new Map();
 const activePhases = new Set(['matched','ringing','connecting','calling']);
@@ -58,11 +61,14 @@ function activeRoomRows(){
   return [...rooms.values()].filter(r=>r.state?.peer && (activePhases.has(r.state.phase)||['ended','closed'].includes(r.state.phase)));
 }
 function syncNav(){
-  const count=activeRoomRows().filter(r=>activePhases.has(r.state.phase)).length+getFeedMatches(scope()).length;
+  const count=activeRoomRows().filter(r=>activePhases.has(r.state.phase)).length+getFeedMatches(scope(),account.profile).length;
   nav.innerHTML=Object.entries(tabs).map(([id,[label,symbol]])=>'<button type="button" data-tab="'+id+'"'+(tab===id?' aria-current="page"':'')+'><span class="tab-icon">'+icon(symbol,22)+(id==='matches'&&count?'<b class="count">'+Math.min(99,count)+'</b>':'')+'</span>'+label+'</button>').join('');
 }
 function updateHeader(){
-  header.innerHTML=(pair?button('invite','Partner link','pale-pill','link'):'')+'<button class="avatar-button" data-tab="profile" aria-label="Your Profile">'+portrait(account.profile,'nav-photo')+'</button>';
+  const firstName=account.profile.name.split(' ')[0];
+  const identity=pair?'<span class="seeded-name">'+html(firstName)+'</span>':'';
+  const inviteButton=pair?'<button type="button" class="invite-icon" data-action="invite" aria-label="Copy partner link" title="Copy partner link">'+icon('link',17)+'</button>':'';
+  header.innerHTML=inviteButton+'<button class="avatar-button" data-tab="profile" aria-label="Your Profile">'+identity+portrait(account.profile,'nav-photo')+'</button>';
 }
 function drawNotice(){
   const live=[...rooms.values()].find(r=>r.state?.phase==='ringing');
@@ -118,7 +124,7 @@ function row(person,attribute,status,badge,live=false){
   return '<button class="match-item" '+attribute+'><span class="match-head">'+portrait(person)+'<span><span class="match-name">'+html(person.name)+', '+html(person.age)+'</span><span class="match-sub">'+html(status)+'</span></span><span class="match-badge'+(live?' live':'')+'">'+html(badge)+'</span></span></button>';
 }
 function showMatches(){
-  const samples=getFeedMatches(scope());
+  const samples=getFeedMatches(scope(),account.profile);
   const actual=activeRoomRows().sort((a,b)=>Number(b.state.phase==='ringing')-Number(a.state.phase==='ringing'));
   const warming=pendingMatches.filter(m=>!actual.some(r=>r.key===m.key));
   let body='';
@@ -142,14 +148,16 @@ function showProfile(){
   const about='<section class="profile-section"><h2>About me</h2><p>'+html(p.bio)+'</p><div class="interest-list">'+(p.interests||[]).map(i=>'<span>'+html(i)+'</span>').join('')+'</div></section>';
   const prompt=p.prompt&&p.answer?'<section class="profile-section"><p class="question">'+html(p.prompt)+'</p><p>'+html(p.answer)+'</p></section>':'';
   const gallery=photos.length?'<section class="profile-section"><h2>My photos</h2><div class="photos-list">'+photos.map((src,i)=>'<img src="'+html(src)+'" alt="Profile photo '+(i+1)+'">').join('')+'</div></section>':'';
-  const accountInfo=account.isGuest?'Guest account on this browser':account.email||'Signed in';
+  const accountInfo=pair?'Fictional profile for this two-phone demo':account.isGuest?'Guest account on this browser':account.email||'Signed in';
+  const preference={men:'Men',women:'Women',everyone:'Everyone'}[p.showMe];
+  const discovery=preference?'<section class="profile-section"><h2>Discovery</h2><p>Show me: '+html(preference)+'</p></section>':'';
   const accountActions=(pair?button('invite','Copy partner link','secondary','link'):'')+button('new','New two-phone demo','secondary','video')+(!account.isGuest?button('signout','Sign out','secondary'):'');
-  app.innerHTML=heading('Your Profile','<span class="pale-pill">'+icon('sparkle',15)+html(p.type)+'</span>')+identity+about+prompt+gallery+
+  app.innerHTML=heading('Your Profile','<span class="pale-pill">'+icon('sparkle',15)+html(p.type)+'</span>')+identity+about+prompt+gallery+discovery+
     '<section class="profile-section"><h2>Account</h2><p>'+html(accountInfo)+'</p><div class="btn-row">'+accountActions+'</div></section>';
 }
 function editProfile(){
   clearPage();
-  cleanupPage=mountProfileEditor(app,{profile:account.profile,onCancel:()=>openTab('profile'),onSave:async profile=>{
+  cleanupPage=mountProfileEditor(app,{profile:account.profile,lockPreferences:Boolean(pair),onCancel:()=>openTab('profile'),onSave:async profile=>{
     account=await store.saveProfile(profile);updateHeader();openTab('profile');toast('Profile saved.');
     if(directory)await directory.publish(profile);
     for(const entry of rooms.values())if(entry.key&&entry.seat&&!terminalPhases.has(entry.state?.phase))await backend.enterPair(entry.key,entry.seat,profile);
@@ -171,7 +179,7 @@ function showRoom(code){
   openModal(portrait(s.peer,'avatar-round modal-avatar')+contents,code);tick();
 }
 function showSample(id){
-  const p=getFeedMatches(scope()).find(m=>m.id===id);if(!p)return;
+  const p=getFeedMatches(scope(),account.profile).find(m=>m.id===id);if(!p)return;
   openModal(portrait(p,'avatar-round modal-avatar')+'<span class="pale-pill">Demo match</span><h2>'+html(p.name)+', '+html(p.age)+'</h2><p>'+html(p.bio)+'</p><p class="muted">This fictional profile lets you try matching. Video invitations are for two live members.</p>'+button('swipe','Back to swiping','secondary'));
 }
 function tick(){
@@ -256,8 +264,8 @@ async function connectLive(){
       await refreshDirectory();
       if(!directoryTimer)directoryTimer=setInterval(refreshDirectory,7500);
     }else{
-      const fresh=pair?await backend.enterPair(pair,seat,account.profile):await backend.findMatch(account.profile);
-      eligibleRoom=fresh;await trackRoom(fresh,{key:pair,seat:pair?seat:null});
+      const fresh=pair?await backend.enterPair(privateRoomKey,seat,account.profile):await backend.findMatch(account.profile);
+      eligibleRoom=fresh;await trackRoom(fresh,{key:privateRoomKey,seat:pair?seat:null});
       // History contains only real connection IDs; photo and live state stay on the server.
       if(!account.history?.some(h=>h.code===fresh && h.scope===sessionKey))await store.rememberRoom(fresh,{scope:sessionKey}).catch(()=>{});
     }
@@ -326,6 +334,14 @@ async function boot(){
   try{
     const response=await fetch('/api/config',{cache:'no-store'});if(!response.ok)throw Error('The service could not be reached.');
     config=await response.json();store=await createAccountStore({...config,sessionKey});
+    if(pair){
+      const persona=getDemoPersona(seat);
+      const status=app.querySelector('[role="status"] p');
+      if(status)status.textContent='Opening '+persona.name+'’s demo profile…';
+      const seeded=await initializeDemoSeat(store,()=>persona);
+      await enter(seeded);
+      return;
+    }
     const initial=await store.current();
     if(initial?.profile?.type)await enter(initial);else signUp(initial);
   }catch(e){

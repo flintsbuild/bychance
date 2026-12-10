@@ -38,12 +38,14 @@ const galleryPrefix = "~by-chance-gallery/1~";
 function publicProfile(profile) {
   const photos = (profile.photos || []).filter(photo => typeof photo === "string").slice(0, 3);
   if (!photos.length && profile.photo) photos.push(profile.photo);
-  const gallery = photos.length > 1 || profile.handle;
-  const photo = gallery ? galleryPrefix + JSON.stringify({photos,handle:profile.handle || ""}) : photos[0] || "";
+  const gender = ["woman","man","nonbinary"].includes(profile.gender) ? profile.gender : undefined;
+  const showMe = ["men","women","everyone"].includes(profile.showMe) ? profile.showMe : undefined;
+  const gallery = photos.length > 1 || profile.handle || gender || showMe;
+  const photo = gallery ? galleryPrefix + JSON.stringify({photos,handle:profile.handle || "",gender,showMe}) : photos[0] || "";
   if (photo.length > 262144) throw new Error("Choose smaller photos for your profile.");
   return {
     name:profile.name, age:profile.age, type:profile.type, location:profile.location, bio:profile.bio,
-    photo, interests:profile.interests, prompt:profile.prompt, answer:profile.answer
+    photo, gender, showMe, interests:profile.interests, prompt:profile.prompt, answer:profile.answer
   };
 }
 
@@ -54,7 +56,10 @@ function readProfile(raw) {
     try {
       const gallery = JSON.parse(person.photo.slice(galleryPrefix.length));
       if (Array.isArray(gallery.photos) && gallery.photos.every(photo => typeof photo === "string")) {
-        return { ...person, photos:gallery.photos, photo:gallery.photos[0] || "", handle:gallery.handle || "" };
+        const fields = {};
+        if (["woman","man","nonbinary"].includes(gallery.gender)) fields.gender = gallery.gender;
+        if (["men","women","everyone"].includes(gallery.showMe)) fields.showMe = gallery.showMe;
+        return { ...person, ...fields, photos:gallery.photos, photo:gallery.photos[0] || "", handle:gallery.handle || "" };
       }
     } catch { /* Early records may have an ordinary photo string. */ }
   }

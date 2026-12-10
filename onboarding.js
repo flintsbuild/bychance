@@ -1,6 +1,8 @@
 import { mountQuiz, resizePhoto } from './quiz.js';
 
 const prompts = ['A perfect Sunday starts with…', 'Ask me about…', 'My most spontaneous decision was…', 'I could talk for hours about…'];
+const genders = { woman: 'Woman', man: 'Man', nonbinary: 'Nonbinary' };
+const discoveryPreferences = { men: 'Men', women: 'Women', everyone: 'Everyone' };
 const identityFields = `
   <div class="ob-pair"><label>First name<input autocomplete="given-name" name="name" maxlength="35" required placeholder="First name"></label>
   <label>Age<input name="age" type="number" inputmode="numeric" min="18" max="120" step="1" required placeholder="18+"></label></div>
@@ -11,6 +13,7 @@ const profileFields = `
   <fieldset><legend>Profile photos</legend><p class="ob-hint">Add up to three. The first photo is your cover.</p>
   <div class="ob-photos"></div>
   <label class="ob-upload"><span aria-hidden="true">＋</span> Add photos<input type="file" name="pictures" accept="image/*" multiple aria-label="Add profile photos"></label><details class="ob-presets"><summary>Choose a demo portrait</summary><div class="ob-faces"></div></details></fieldset>
+  <fieldset class="ob-preferences"><legend>Discovery preferences</legend></fieldset>
   <label>Where are you based?<input name="location" autocomplete="address-level2" required maxlength="60" placeholder="City or neighborhood"></label>
   <label>About me<textarea name="bio" required maxlength="160" rows="3" placeholder="What should someone know about you?"></textarea></label>
   <label>Interests<input name="interests" required maxlength="170" placeholder="Bookshops, climbing, live music"><small>Separate up to five interests with commas.</small></label>
@@ -23,6 +26,8 @@ function createDraft(profile = {}) {
   return {
     name: '', handle: '', age: '', location: '', bio: '', type: '', answer: '',
     ...profile,
+    gender: Object.hasOwn(genders,profile.gender) ? profile.gender : '',
+    showMe: Object.hasOwn(discoveryPreferences,profile.showMe) ? profile.showMe : '',
     photos:[...new Set(photos)].slice(0, 3),
     interests: Array.isArray(profile.interests) ? profile.interests.join(', ') : profile.interests || '',
     prompt: profile.prompt || prompts[0]
@@ -208,11 +213,52 @@ function page(container, options, editing) {
     root.scrollIntoView({block:'start'});
   }
 
+  let preferenceChosen = Boolean(draft.showMe);
+  function preferenceFields(form) {
+    const group = form.querySelector('.ob-preferences');
+    if (editing && options.lockPreferences) {
+      const facts = document.createElement('p');
+      facts.className = 'ob-fixed-preferences';
+      facts.textContent = (genders[draft.gender] || 'Gender unspecified') + ' · Discovering ' +
+        (discoveryPreferences[draft.showMe]?.toLowerCase() || 'an unspecified group');
+      group.append(facts);
+      return;
+    }
+
+    function addChoice(name, labelText, choices, placeholder) {
+      const label = document.createElement('label');
+      label.textContent = labelText;
+      const select = document.createElement('select');
+      select.name = name;
+      select.required = true;
+      select.add(new Option(placeholder,''));
+      for (const [value,text] of Object.entries(choices)) select.add(new Option(text,value));
+      label.append(select);
+      group.append(label);
+      return select;
+    }
+    const gender = addChoice('gender','My gender',genders,'Choose your gender');
+    const showMe = addChoice('showMe','Show me',discoveryPreferences,'Choose who to meet');
+    if (editing && (!draft.gender || !draft.showMe)) {
+      const hint = document.createElement('p');
+      hint.className = 'ob-hint';
+      hint.textContent = 'Complete these preferences to choose who appears in Discover.';
+      group.append(hint);
+    }
+    showMe.addEventListener('change', () => { preferenceChosen = Boolean(showMe.value); });
+    gender.addEventListener('change', () => {
+      if (preferenceChosen) return;
+      showMe.value = ({woman:'men', man:'women'})[gender.value] || '';
+      draft.showMe = showMe.value;
+    });
+  }
+
   function details() {
     const form = heading(editing ? 'Edit your profile.' : 'Make it yours.',
       editing ? 'Choose what appears on your profile.' : 'Add your photos and a few things someone could ask you about.',
       editing ? 'Profile' : 'Your profile', editing ? options.onCancel : identity);
     form.innerHTML = (editing ? identityFields : '') + profileFields;
+    preferenceFields(form);
     const prompt = form.elements.prompt;
     for (const text of new Set([...prompts, draft.prompt])) prompt.add(new Option(text,text));
     bindFields(form, draft);

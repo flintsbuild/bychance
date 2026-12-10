@@ -100,6 +100,8 @@ begin
       ) chosen;
   end if;
   return jsonb_build_object(
+    'gender',case when input->>'gender' in ('woman','man','nonbinary') then input->>'gender' end,
+    'showMe',case when input->>'showMe' in ('men','women','everyone') then input->>'showMe' end,
     'interests',interests,
     'prompt',left(trim(coalesce(input->>'prompt','')),100),
     'answer',left(trim(coalesce(input->>'answer','')),160),
@@ -345,6 +347,14 @@ begin
   select candidate.* into room from by_chance.rooms candidate
     where candidate.discovery and candidate.stage = 'discover'
       and candidate.b is null and candidate.a <> who
+      and case clean_profile->>'showMe'
+        when 'men' then candidate.profile_a->>'gender' = 'man'
+        when 'women' then candidate.profile_a->>'gender' = 'woman'
+        else true end
+      and case candidate.profile_a->>'showMe'
+        when 'men' then clean_profile->>'gender' = 'man'
+        when 'women' then clean_profile->>'gender' = 'woman'
+        else true end
       and not exists (
         select 1 from by_chance.rooms previous
         where previous.discovery and (

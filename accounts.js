@@ -37,7 +37,7 @@ function deviceStore(sessionKey) {
   }
   const unavailable = async () => { throw new Error("Email accounts require a connected Supabase project. Continue with a demo profile on this device."); };
   return {
-    supportsEmail:false, current, signIn:unavailable, signUp:unavailable,
+    sessionKey, supportsEmail:false, current, signIn:unavailable, signUp:unavailable,
     async enterDemo() {
       return await current() || write({ id:crypto.randomUUID(), email:null, isGuest:true, ...freshRecord() });
     },
@@ -147,7 +147,7 @@ export async function createAccountStore({url,key,sessionKey="discovery",backend
   }
 
   return {
-    client, supportsEmail:true, current, accessToken, getAccessToken:accessToken,
+    sessionKey, client, supportsEmail:true, current, accessToken, getAccessToken:accessToken,
     async signUp(email,password) {
       const result = valid(await client.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:confirmationUrl.href}}));
       if (!result.session) return {account:null,needsConfirmation:true};
@@ -177,4 +177,64 @@ export async function createAccountStore({url,key,sessionKey="discovery",backend
     },
     onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); }
   };
+}
+
+async function uploadedDemoPhoto(source) {
+  if (typeof source !== "string") throw new Error("The demo photo is missing.");
+  const jpeg = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(source);
+  if (jpeg && source.length <= 72000) return source;
+  if (!jpeg && !/^\/images\/(?:[\w-]+\/)*[\w.-]+\.jpe?g$/i.test(source)) {
+    throw new Error("The demo photo could not be loaded.");
+  }
+  if (!jpeg) {
+    const response = await fetch(source);
+    if (!response.ok) throw new Error("The demo photo could not be downloaded.");
+    const blob = await response.blob();
+    if (blob.size > 0 && blob.size <= 53000) {
+      const signature = new Uint8Array(await blob.slice(0,2).arrayBuffer());
+      if (signature[0] !== 255 || signature[1] !== 216) throw new Error("The demo portrait is not a JPEG.");
+      return new Promise((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("The demo photo could not be read."));
+        reader.readAsDataURL(new Blob([blob],{type:"image/jpeg"}));
+      });
+    }
+  }
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  let width = Math.min(480,image.naturalWidth);
+  for (let attempt = 0; attempt < 4; attempt++) {
+    canvas.width = width;
+    canvas.height = Math.max(1, Math.round(width * image.naturalHeight / image.naturalWidth));
+    canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+    const encoded = canvas.toDataURL("image/jpeg",0.74);
+    if (encoded.length <= 72000) return encoded;
+    width = Math.max(1, Math.floor(width * 0.72));
+  }
+  throw new Error("The demo photo is too large.");
+}
+
+// A private presentation seat has its own guest identity. A refresh restores the
+// editable Postgres profile instead of replacing the user's changes with the cast.
+export async function initializeDemoSeat(store, makeProfile) {
+  const params = new URLSearchParams(location.search);
+  const pair = params.get("pair");
+  const seat = params.get("seat");
+  if (!/^[a-zA-Z0-9_-]{12,96}$/.test(pair || "") || !["a","b"].includes(seat) ||
+    store.sessionKey !== "seeded:"+pair+"-"+seat) {
+    throw new Error("Open a private demo seat link to continue.");
+  }
+  async function initialize() {
+    const account = await store.current(true) || await store.enterDemo();
+    if (!account.isGuest) throw new Error("Start a fresh two-phone demo to use a demo profile.");
+    if (account.profile?.type) return account;
+    const profile = typeof makeProfile === "function" ? await makeProfile() : makeProfile;
+    const sources = profile?.photos?.length ? profile.photos : [profile?.photo];
+    const photos = await Promise.all(sources.slice(0,3).map(uploadedDemoPhoto));
+    return store.saveProfile({ ...profile, photos, photo:photos[0] });
+  }
+  return globalThis.navigator?.locks ? navigator.locks.request("bc-seed:"+store.sessionKey,initialize) : initialize();
 }

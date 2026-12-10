@@ -1,44 +1,52 @@
 import { compatibility } from './quiz.js';
 import { icon } from './icons.js';
+import { fitsPreference } from './preferences.js';
+export { fitsPreference };
 
 // Art and text are paired by permanent index. Stable IDs survive refreshed recommendations.
 const stories = [
-  ['Elena',28,'INFJ','I edit books for a living and still leave the library with more than I can carry.',['Bookshops','Pottery','Long walks'],'My perfect Sunday','A new paperback, a window seat, and dumplings with someone who lets me have the last one.'],
-  ['Jordan',30,'ENFP','My supper club has a strict bring-a-friend policy and a very relaxed definition of dinner time.',['Cooking','Live jazz','Film cameras'],'Ask me about','The time I traded a concert ticket for a pasta lesson.'],
-  ['Rory',27,'INTJ','Civil engineer during the week, enthusiastic balcony gardener on weekends. The basil is thriving.',['Architecture','Gardening','Bouldering'],'A small hill I’ll die on','Cities would be better if we designed them around a really good walk.'],
-  ['Mei',29,'ENTP','Museum educator with a soft spot for terrible puns. There’s always a sketchbook in my bag.',['Drawing','Comedy','Night markets'],'The last thing I tried for the first time','An improv class. I only went for a friend, but I’m still there every Thursday.'],
-  ['Finn',26,'ISFP','I repair old cameras. My favorite photographs are the blurry ones where everyone is laughing.',['Street photography','Cycling','Espresso'],'Show me your favorite','Corner of the city at sunset. I’ll bring the camera.'],
-  ['Naomi',31,'ESTJ','I coach a very unserious neighborhood softball team. We’ve got the postgame picnic figured out.',['Softball','Picnics','Puzzles'],'We’ll get along if','You can celebrate a spectacular miss as loudly as a home run.'],
-  ['Dev',34,'INFP','I write film subtitles and have strong feelings about how to translate a good joke.',['Cinema','Languages','Chess'],'My ideal first date','A matinee and a walk arguing affectionately about the ending.'],
-  ['Tess',28,'ESFP','I play bass in a tiny band and make elaborate birthday cakes for the people I love.',['Live music','Baking','Dancing'],'A song I never skip','Anything with a bass line I immediately want to learn.'],
-  ['Miles',32,'INTP','My spice cupboard is alphabetical and my desk is a small disaster. I design board games.',['Board games','Cooking','Science fiction'],'Together we could','Invent a game with rules that fit on a napkin.'],
-  ['Luna',35,'ISFJ','I teach swimming, collect postcards, and send them the old-fashioned way.',['Swimming','Postcards','Thrift stores'],'My favorite small ritual','Writing one good thing about the day on the back of a postcard.'],
-  ['Kit',27,'ENTJ','I build stage sets. Nothing beats watching the audience see a set for the very first time.',['Theater','Woodworking','Noodle shops'],'The best thing I made','A folding dining table that somehow fits eight friends in my tiny apartment.'],
-  ['Nico',29,'ENFJ','I teach history through the stories you’d tell over dinner, with at least one dramatic reenactment.',['History','Storytelling','Salsa'],'Teach me something','Tell me the story behind one object you’ve kept forever.'],
-  ['Zora',33,'ISTP','Bike mechanic who always has a spare patch and a route to somewhere quiet.',['Bike rides','Birding','Design'],'An underrated date','Riding to the waterfront for breakfast before the city wakes up.'],
-  ['Eli',26,'ESTP','I try a different climbing gym each month. The plan afterward invariably involves tacos.',['Climbing','Tacos','Street art'],'My simple pleasure','A long lunch after a route I thought I’d never finish.'],
-  ['Yasmin',30,'ESFJ','I organize a neighborhood book swap. The same mystery novel has come back six times.',['Reading','Community','Bread making'],'The way to my heart','Bring a book with a note about the page that made you call a friend.'],
-  ['Ken',29,'ISTJ','Sound editor by trade. I could listen to a quiet rainstorm for hours.',['Field recordings','Hiking','Crosswords'],'Something I want to learn','How to identify birds without having to see them.'],
-  ['Hana',27,'ENFP','I print tiny zines about ordinary things. The last issue was entirely about laundromat signs.',['Printmaking','Zines','Live shows'],'I’ll buy the first coffee if','You show me a sign or mural I’ve walked past without noticing.'],
-  ['Jules',32,'INTJ','I restore furniture and think every old table deserves a second dinner party.',['Woodworking','Vintage finds','Cooking'],'My most useful skill','I can spot a beautiful chair under three coats of terrible paint.'],
-  ['Samir',25,'INFJ','I’m a night-shift baker. My day starts when most of the neighborhood has turned off the lights.',['Pastry','Poetry','Long walks'],'A first date I’d love','Coffee after my shift and a walk with the whole park to ourselves.'],
-  ['Bri',34,'ISFP','I paint theater backdrops and never quite get all the blue off my hands.',['Painting','Theater','Kayaking'],'My favorite weekend escape','A little time on the water with nowhere else to be.'],
-  ['Isaiah',31,'ENTP','I host trivia where the final round is always a wildly specific community request.',['Trivia','Basketball','Comics'],'A question for you','What subject could you write a suspiciously difficult trivia round about?'],
-  ['Emi',28,'ISFJ','I’m the friend who remembers your coffee order and carries a second pair of gloves.',['Hiking','Coffee','Ceramics'],'Currently practicing','Throwing two mugs that actually look as though they belong together.'],
-  ['Camila',30,'INFP','I record little sound walks and swap playlists with my neighbors.',['Music','Walking','Radio'],'A perfect evening','Cooking one thing slowly and listening to an album all the way through.'],
-  ['Leo',29,'ESTP','I play park tennis with whoever shows up. My serve is improving; my snack game is excellent.',['Tennis','Street food','Cycling'],'The best local discovery','A tiny dumpling counter that opens just as our Saturday game ends.'],
-  ['Asha',33,'INTP','I’m learning bookbinding. Crooked stitches are starting to feel like a signature.',['Book arts','Puzzles','Jazz'],'Let’s trade recommendations','One record you love for one short book I think you’ll finish in an afternoon.'],
-  ['Rafa',27,'ENFJ','I run community dance classes where the only wrong move is sitting out when you want to dance.',['Dance','Teaching','Cooking'],'The kindest thing someone did','Kept dancing with me after I forgot every single step.'],
-  ['Wren',35,'ISTP','I make lamps from rescued parts and cook with an entirely unreasonable collection of chilies.',['Design','Cooking','Hiking'],'I get excited about','Finding a beautiful solution that costs about two dollars.'],
-  ['Theo',29,'ESFP','I style flowers for odd little occasions. New apartment? Finished a crossword? Both deserve flowers.',['Flowers','Karaoke','Markets'],'My go-to icebreaker','Pick a karaoke duet. Imaginary stage names encouraged.'],
-  ['Frankie',30,'ENTJ','I produce local radio and have a weakness for a good follow-up question.',['Radio','Cycling','Chess'],'I’d love to hear','What’s a topic you wish people asked you more about?'],
-  ['Lucía',32,'ESFJ','I collect family recipes, including the ones where the only measurement is “you’ll know.”',['Cooking','Family stories','Knitting'],'Bring to our first picnic','A snack you loved growing up. I’ll bring mine.'],
+  ['Elena',28,'woman','INFJ','I edit books for a living and still leave the library with more than I can carry.',['Bookshops','Pottery','Long walks'],'My perfect Sunday','A new paperback, a window seat, and dumplings with someone who lets me have the last one.'],
+  ['Jordan',30,'man','ENFP','My supper club has a strict bring-a-friend policy and a very relaxed definition of dinner time.',['Cooking','Live jazz','Film cameras'],'Ask me about','The time I traded a concert ticket for a pasta lesson.'],
+  ['Rory',27,'nonbinary','INTJ','Civil engineer during the week, enthusiastic balcony gardener on weekends. The basil is thriving.',['Architecture','Gardening','Bouldering'],'A small hill I’ll die on','Cities would be better if we designed them around a really good walk.'],
+  ['Mei',29,'woman','ENTP','Museum educator with a soft spot for terrible puns. There’s always a sketchbook in my bag.',['Drawing','Comedy','Night markets'],'The last thing I tried for the first time','An improv class. I only went for a friend, but I’m still there every Thursday.'],
+  ['Finn',26,'man','ISFP','I repair old cameras. My favorite photographs are the blurry ones where everyone is laughing.',['Street photography','Cycling','Espresso'],'Show me your favorite','Corner of the city at sunset. I’ll bring the camera.'],
+  ['Naomi',31,'woman','ESTJ','I coach a very unserious neighborhood softball team. We’ve got the postgame picnic figured out.',['Softball','Picnics','Puzzles'],'We’ll get along if','You can celebrate a spectacular miss as loudly as a home run.'],
+  ['Dev',34,'man','INFP','I write film subtitles and have strong feelings about how to translate a good joke.',['Cinema','Languages','Chess'],'My ideal first date','A matinee and a walk arguing affectionately about the ending.'],
+  ['Tess',28,'woman','ESFP','I play bass in a tiny band and make elaborate birthday cakes for the people I love.',['Live music','Baking','Dancing'],'A song I never skip','Anything with a bass line I immediately want to learn.'],
+  ['Miles',32,'man','INTP','My spice cupboard is alphabetical and my desk is a small disaster. I design board games.',['Board games','Cooking','Science fiction'],'Together we could','Invent a game with rules that fit on a napkin.'],
+  ['Luna',35,'woman','ISFJ','I teach swimming, collect postcards, and send them the old-fashioned way.',['Swimming','Postcards','Thrift stores'],'My favorite small ritual','Writing one good thing about the day on the back of a postcard.'],
+  ['Kit',27,'nonbinary','ENTJ','I build stage sets. Nothing beats watching the audience see a set for the very first time.',['Theater','Woodworking','Noodle shops'],'The best thing I made','A folding dining table that somehow fits eight friends in my tiny apartment.'],
+  ['Nico',29,'man','ENFJ','I teach history through the stories you’d tell over dinner, with at least one dramatic reenactment.',['History','Storytelling','Salsa'],'Teach me something','Tell me the story behind one object you’ve kept forever.'],
+  ['Zora',33,'woman','ISTP','Bike mechanic who always has a spare patch and a route to somewhere quiet.',['Bike rides','Birding','Design'],'An underrated date','Riding to the waterfront for breakfast before the city wakes up.'],
+  ['Eli',26,'man','ESTP','I try a different climbing gym each month. The plan afterward invariably involves tacos.',['Climbing','Tacos','Street art'],'My simple pleasure','A long lunch after a route I thought I’d never finish.'],
+  ['Yasmin',30,'woman','ESFJ','I organize a neighborhood book swap. The same mystery novel has come back six times.',['Reading','Community','Bread making'],'The way to my heart','Bring a book with a note about the page that made you call a friend.'],
+  ['Ken',29,'man','ISTJ','Sound editor by trade. I could listen to a quiet rainstorm for hours.',['Field recordings','Hiking','Crosswords'],'Something I want to learn','How to identify birds without having to see them.'],
+  ['Hana',27,'woman','ENFP','I print tiny zines about ordinary things. The last issue was entirely about laundromat signs.',['Printmaking','Zines','Live shows'],'I’ll buy the first coffee if','You show me a sign or mural I’ve walked past without noticing.'],
+  ['Jules',32,'nonbinary','INTJ','I restore furniture and think every old table deserves a second dinner party.',['Woodworking','Vintage finds','Cooking'],'My most useful skill','I can spot a beautiful chair under three coats of terrible paint.'],
+  ['Samir',25,'man','INFJ','I’m a night-shift baker. My day starts when most of the neighborhood has turned off the lights.',['Pastry','Poetry','Long walks'],'A first date I’d love','Coffee after my shift and a walk with the whole park to ourselves.'],
+  ['Bri',34,'woman','ISFP','I paint theater backdrops and never quite get all the blue off my hands.',['Painting','Theater','Kayaking'],'My favorite weekend escape','A little time on the water with nowhere else to be.'],
+  ['Isaiah',31,'man','ENTP','I host trivia where the final round is always a wildly specific community request.',['Trivia','Basketball','Comics'],'A question for you','What subject could you write a suspiciously difficult trivia round about?'],
+  ['Emi',28,'woman','ISFJ','I’m the friend who remembers your coffee order and carries a second pair of gloves.',['Hiking','Coffee','Ceramics'],'Currently practicing','Throwing two mugs that actually look as though they belong together.'],
+  ['Camila',30,'woman','INFP','I record little sound walks and swap playlists with my neighbors.',['Music','Walking','Radio'],'A perfect evening','Cooking one thing slowly and listening to an album all the way through.'],
+  ['Leo',29,'man','ESTP','I play park tennis with whoever shows up. My serve is improving; my snack game is excellent.',['Tennis','Street food','Cycling'],'The best local discovery','A tiny dumpling counter that opens just as our Saturday game ends.'],
+  ['Asha',33,'woman','INTP','I’m learning bookbinding. Crooked stitches are starting to feel like a signature.',['Book arts','Puzzles','Jazz'],'Let’s trade recommendations','One record you love for one short book I think you’ll finish in an afternoon.'],
+  ['Rafa',27,'man','ENFJ','I run community dance classes where the only wrong move is sitting out when you want to dance.',['Dance','Teaching','Cooking'],'The kindest thing someone did','Kept dancing with me after I forgot every single step.'],
+  ['Wren',35,'woman','ISTP','I make lamps from rescued parts and cook with an entirely unreasonable collection of chilies.',['Design','Cooking','Hiking'],'I get excited about','Finding a beautiful solution that costs about two dollars.'],
+  ['Theo',29,'man','ESFP','I style flowers for odd little occasions. New apartment? Finished a crossword? Both deserve flowers.',['Flowers','Karaoke','Markets'],'My go-to icebreaker','Pick a karaoke duet. Imaginary stage names encouraged.'],
+  ['Frankie',30,'nonbinary','ENTJ','I produce local radio and have a weakness for a good follow-up question.',['Radio','Cycling','Chess'],'I’d love to hear','What’s a topic you wish people asked you more about?'],
+  ['Lucía',32,'woman','ESFJ','I collect family recipes, including the ones where the only measurement is “you’ll know.”',['Cooking','Family stories','Knitting'],'Bring to our first picnic','A snack you loved growing up. I’ll bring mine.'],
 ];
 const places = ['Brooklyn, NY','Queens, NY','New York, NY','Jersey City, NJ','Brooklyn, NY','New York, NY'];
 const extraNames = ['Linden','Cam','Frankie','Marin','Avery','Taylor','Drew','Jamie','Billie','Sam','Riley','Casey','Sidney','Blake','Quinn','Rowan','Reese','Parker','Finley','Lou','Hayden','Harper','Leslie','Ash','Bailey','River','Charlie','Emery','Lane','Skyler','Kendall','Kai'];
 const surnames = ['Banks','Flores','Miller','Kim','Lewis','Reed','Park','Ellis','Diaz','Shah','Tran','Brooks','Bell','Green','Lopez','Reyes','Singh','Stone','Lee','Cruz','Scott','Hart','West','Hale','Lin','Carter','Vega','Adler','Kelly','Santos','Wong','Fox'];
 const meetups = ['a night market','a ceramics class','a little jazz venue','the botanical garden','a park chess table','a repertory cinema','the Saturday book fair','a coffee roaster','a neighborhood supper club','the ferry at sunset'];
 const extras = ['I make time for the scenic route.','I’m happiest when the conversation takes an unexpected turn.','I always have a new place saved for the weekend.','I appreciate a plan with room for a detour.','An enthusiastic recommendation will get me out of the house.','I like trading stories over a long lunch.'];
+// Fictional identities in the extended catalog have an explicit gender
+// independent of their names, pictures, and personality types.
+const extendedGenders = ['woman','man','nonbinary','man','woman','man','woman'];
+function sampleGender(index) {
+  return index < stories.length ? stories[index][2] : extendedGenders[(index - stories.length) % extendedGenders.length];
+}
 const pageSize = 6;
 const prefix = 'bychance.feed.v1.';
 const memory = new Map();
@@ -53,12 +61,12 @@ function sample(index) {
   const custom = index < stories.length;
   const hash = stableHash('bychance-' + index);
   const base = stories[custom ? index : hash % stories.length];
-  const [name,age,type,bio,interests,prompt,answer] = base;
+  const [name,age,,type,bio,interests,prompt,answer] = base;
   const extra = index - stories.length;
   // The extended deck uses monograms. Each portrait stays with one fictional identity.
   const displayName = custom ? name : extraNames[extra % extraNames.length] + ' ' + surnames[Math.floor(extra / extraNames.length) % surnames.length][0] + '.';
   return {
-    id:'story-' + index, simulated:true, name:displayName, age:custom ? age : 24 + hash % 17, type,
+    id:'story-' + index, simulated:true, gender:sampleGender(index), name:displayName, age:custom ? age : 24 + hash % 17, type,
     location:places[hash % places.length], bio:custom ? bio : 'Usually somewhere between ' + meetups[hash % meetups.length] + ' and ' + meetups[(hash % meetups.length + 3) % meetups.length] + '. ' + extras[hash % extras.length],
     interests, prompt, answer,
     photo:custom ? '/images/feed/' + String(index + 1).padStart(2,'0') + '.jpg' : '',
@@ -85,18 +93,23 @@ function record(scope,id,liked,matched) {
   memory.set(key,value);
   try { localStorage.setItem(key,JSON.stringify(value)); } catch { memoryOnly.add(key); }
 }
-export function getFeedMatches(scope) {
+export function getFeedMatches(scope,me) {
   return (ledger(scope).matches || []).filter(row => /^story-\d+$/.test(row.id))
-    .map(({id,at}) => ({...sample(Number(id.slice(6))),matchedAt:at}));
+    .map(({id,at}) => ({...sample(Number(id.slice(6))),matchedAt:at})).filter(person=>fitsPreference(me,person));
 }
 function rankedBatch(me,scope,choices) {
   const rank = (a,b) => compatibility(me.type,b.type)-compatibility(me.type,a.type) ||
     stableHash(scope+b.id)-stableHash(scope+a.id);
-  const portraits = stories.map((_,index) => sample(index)).filter(person => !Object.hasOwn(choices,person.id));
+  const available = person => !Object.hasOwn(choices,person.id) && fitsPreference(me,person);
+  const portraits = stories.map((_,index) => sample(index)).filter(available);
   if (portraits.length) return portraits.sort(rank).slice(0,pageSize);
-  const extendedSeen = Object.keys(choices).filter(id => /^story-\d+$/.test(id) && Number(id.slice(6)) >= stories.length).length;
-  const base = stories.length + Math.floor(extendedSeen / pageSize) * pageSize;
-  return Array.from({length:pageSize},(_,i) => sample(base+i)).filter(person => !Object.hasOwn(choices,person.id)).sort(rank);
+  if (!extendedGenders.some(gender=>fitsPreference(me,{gender}))) return [];
+  const next = [];
+  for (let index = stories.length; next.length < pageSize; index++) {
+    if (Object.hasOwn(choices,'story-'+index) || !fitsPreference(me,{gender:sampleGender(index)})) continue;
+    next.push(sample(index));
+  }
+  return next.sort(rank);
 }
 function node(tag,cls,content) {
   const el = document.createElement(tag);
@@ -236,20 +249,26 @@ export function mountFeed(container, {me={}, peer=null, candidates=[], scope, id
     root.append(dialog);
     dialog.showModal();
   }
+  const liveFits = person => person?.id && person.id !== me.id && fitsPreference(me,person) && fitsPreference(person,me);
   function choosePerson() {
     const choices=ledger(scope).choices;
-    const unreviewed = person => person?.id && person.id !== me.id && !Object.hasOwn(choices,'peer-'+person.id);
+    const unreviewed = person => liveFits(person) && !Object.hasOwn(choices,'peer-'+person.id);
     const privatePeer = peerSwipe==null && unreviewed(peer) ? peer : null;
     const available = candidates.filter(unreviewed).sort((a,b) => compatibility(me.type,b.type) - compatibility(me.type,a.type));
     const real = privatePeer || available[0];
     if(real && nearPeer<=0)return {...real, simulated:false};
-    pool=pool.filter(person=>!Object.hasOwn(choices,person.id));
+    pool=pool.filter(person=>fitsPreference(me,person) && !Object.hasOwn(choices,person.id));
     if(!pool.length)pool=rankedBatch(me,scope,choices);
     return pool[0];
   }
   function render() {
     if(disposed)return;
     current=choosePerson();
+    actions.hidden=!current;
+    if(!current) {
+      frame.replaceChildren(node('p','bcf-status','Update your discovery preference to see profiles.'));
+      return;
+    }
     const person=current;
     card=node('article','bcf-card');
     const cover=picture(person);
@@ -345,14 +364,28 @@ export function mountFeed(container, {me={}, peer=null, candidates=[], scope, id
     window.removeEventListener('storage',storageChanged);
     root.remove();
   }
+  function retireIneligibleCard() {
+    if(!current || current.simulated)return;
+    const stillListed=(peerSwipe==null && peer?.id===current.id && liveFits(peer)) ||
+      candidates.some(person=>person?.id===current.id && liveFits(person));
+    if(!stillListed) {
+      closeDetail();
+      nearPeer=0;
+      render();
+    }
+  }
   cleanup.setPeer=(newPeer,swipe=null)=>{
-    if(disposed || (newPeer?.id===peer?.id && swipe===peerSwipe))return;
-    peer=newPeer;peerSwipe=swipe;
-    if((hasSwiped || !current?.simulated) && !busy && !dialog?.open){nearPeer=0;render()}
+    if(disposed)return;
+    const originalId=peer?.id;
+    peer=liveFits(newPeer)?newPeer:null;
+    peerSwipe=swipe;
+    retireIneligibleCard();
+    if(peer && peer.id!==originalId && hasSwiped && !busy && !dialog?.open){nearPeer=0;render()}
   };
   cleanup.setCandidates=(people=[])=>{
-    candidates=Array.isArray(people)?people:[];
-    // Preserve the card being considered. A new person enters on the next swipe.
+    if(disposed)return;
+    candidates=Array.isArray(people)?people.filter(liveFits):[];
+    retireIneligibleCard();
     if(hasSwiped)nearPeer=0;
   };
   return cleanup;

@@ -30,7 +30,7 @@ const TYPE_STORIES = {
   ISTP: ['The maker', 'You enjoy exploring at your own pace and connecting over a shared activity.']
 };
 
-function scoreAnswers(answers) {
+export function scoreAnswers(answers) {
   return ['EI', 'SN', 'TF', 'JP'].map(pair => {
     const relevant = answers.filter(answer => pair.includes(answer));
     const balance = relevant.reduce((sum, answer) => sum + (answer === pair[0] ? 1 : -1), 0);

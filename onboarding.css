@@ -52,3 +52,8 @@
 .ob-auth-screen .ob-intro h1 { font-size:clamp(44px,12vw,59px); }
 .ob-auth-screen .ob-form { gap:13px; }
 @media(max-height:680px) { .ob-auth-screen .ob-auth-art { height:100px; } }
+
+.ob-preferences { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.ob-preferences legend { margin-bottom:4px; }
+.ob-preferences .ob-hint,.ob-fixed-preferences { grid-column:1/-1; }
+.ob-fixed-preferences { margin:0; color:var(--ob-muted); }

@@ -2,6 +2,7 @@
 // event directory uses one versioned index, so two simultaneous likes commit a
 // single mutual-match key before either client receives it.
 import { compatibility } from '../quiz.js';
+import { fitsPreference } from '../preferences.js';
 
 const INDEX = 'directory/v1/index';
 const PROFILE_PREFIX = 'directory/v1/profiles/';
@@ -23,6 +24,8 @@ function card(input = {}) {
   }
   return {
     name:text(input.name,35), handle:text(input.handle,24), age, type:input.type,
+    gender:['man','woman','nonbinary'].includes(input.gender) ? input.gender : '',
+    showMe:['men','women','everyone'].includes(input.showMe) ? input.showMe : '',
     location:text(input.location,60), bio:text(input.bio,320),
     prompt:text(input.prompt,100), answer:text(input.answer,240),
     interests:(Array.isArray(input.interests) ? input.interests : []).slice(0,6).map(v=>text(v,32)).filter(Boolean),
@@ -72,13 +75,23 @@ async function change(bucket, mutate) {
 async function getCard(bucket, id, ref) {
   const object = await bucket.get(PROFILE_PREFIX+id+'/'+ref);
   if (!object) fail(503,'This profile is updating. Try again in a moment.');
-  return {...await object.json(),id};
+  const profile=await object.json();
+  // The service applies discovery preferences; only the profile itself is shared.
+  delete profile.showMe;
+  return {...profile,id};
 }
 
 const pairId = (a,b) => a<b ? a+':'+b : b+':'+a;
+function mutuallyEligible(me, other) {
+  return fitsPreference(me,other) && fitsPreference(other,me);
+}
+
 function choose(state, me, peer, liked) {
   if (me === peer || !state.people[me] || !state.people[peer]) fail(404,'This profile is unavailable.');
   const id = pairId(me,peer);
+  if (!state.pairs[id]?.key && !mutuallyEligible(state.people[me],state.people[peer])) {
+    fail(409,'This profile no longer fits your discovery preferences.');
+  }
   const pair = state.pairs[id] ||= {lowVote:null, highVote:null};
   const field = me < peer ? 'lowVote' : 'highVote';
   const changed = pair[field] === null;
@@ -109,7 +122,7 @@ async function directoryAction(request, bucket, account, path, origin) {
     await bucket.put(PROFILE_PREFIX+account+'/'+ref,encoded);
     await change(bucket, state => {
       const current=state.people[account];
-      state.people[account]={ref,type:profile.type,since:current?.since || Date.now()};
+      state.people[account]={ref,type:profile.type,gender:profile.gender,showMe:profile.showMe,since:current?.since || Date.now()};
       return {changed:current?.ref!==ref};
     });
     return {id:account};
@@ -144,7 +157,7 @@ async function directoryAction(request, bucket, account, path, origin) {
   if (!me) return path==='matches'?{items:[],next:null}:path==='candidates'?{items:[]}:fail(404,'Unknown endpoint.');
   if (path === 'candidates') {
     const ids=Object.keys(state.people).filter(id=>{
-      if(id===account) return false;
+      if(id===account || !mutuallyEligible(me,state.people[id])) return false;
       const decision=state.pairs[pairId(account,id)];
       // A one-sided like or pass is private. Show the same candidate set
       // regardless of their verdict until this person makes their own choice.

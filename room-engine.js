@@ -1,3 +1,4 @@
+import {fitsPreference} from './preferences.js';
 import {compatibility} from './quiz.js';
 
 // This state machine is shared by the local demo server and the hosted worker.
@@ -29,7 +30,9 @@ export function freshRoom(code) {
 export function discoveryScore(room, profile) {
   if (!room.discovery || room.phase !== 'waiting') return -1;
   if (!room.seats.a || room.seats.b) return -1;
-  return compatibility(room.seats.a.profile.type, profile?.type);
+  const waiting = room.seats.a.profile;
+  if (!fitsPreference(waiting,profile) || !fitsPreference(profile,waiting)) return -1;
+  return compatibility(waiting.type, profile?.type);
 }
 
 function getMembers(room) {
@@ -50,6 +53,14 @@ function normalizeProfile(profile) {
   const clean = {};
   for (const key of ['name', 'age', 'location', 'bio', 'type']) {
     if (profile[key] != null) clean[key] = String(profile[key]).trim().slice(0, 500);
+  }
+  if (profile.gender != null && profile.gender !== '') {
+    if (!['man','woman','nonbinary'].includes(profile.gender)) fail(400, 'Choose a gender from the list.');
+    clean.gender = profile.gender;
+  }
+  if (profile.showMe != null && profile.showMe !== '') {
+    if (!['men','women','everyone'].includes(profile.showMe)) fail(400, 'Choose a discovery preference from the list.');
+    clean.showMe = profile.showMe;
   }
   clean.prompt = String(profile.prompt || '').trim().slice(0, 100);
   clean.answer = String(profile.answer || '').trim().slice(0, 160);
