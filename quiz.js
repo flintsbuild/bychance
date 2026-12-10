@@ -45,7 +45,7 @@ export function compatibility(typeA, typeB) {
     + (typeA[2] !== typeB[2] ? 7 : 5) + (typeA[3] !== typeB[3] ? 7 : 4);
 }
 
-async function resizePhoto(file) {
+export async function resizePhoto(file) {
   if (!file.type.startsWith('image/')) throw new Error('Choose an image file for your photo.');
   if (file.size > 12 * 1024 * 1024) throw new Error('Choose a photo smaller than 12 MB.');
   const source = URL.createObjectURL(file);
@@ -61,13 +61,20 @@ async function resizePhoto(file) {
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, (image.naturalWidth - side) / 2, (image.naturalHeight - side) / 2,
       side, side, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.72);
+    // Keep three uploaded pictures small enough to save together on mobile.
+    let quality = 0.74;
+    let encoded = canvas.toDataURL('image/jpeg', quality);
+    while (encoded.length > 40000 && quality > 0.26) {
+      quality -= 0.12;
+      encoded = canvas.toDataURL('image/jpeg', quality);
+    }
+    return encoded;
   } finally {
     URL.revokeObjectURL(source);
   }
 }
 
-export function mountQuiz(container, {onComplete, onCancel, initialProfile = {}} = {}) {
+export function mountQuiz(container, {onComplete, onCancel, onType, finishLabel = 'Meet people', initialProfile = {}} = {}) {
   initialProfile = initialProfile || {};
   const draft = {
     name: initialProfile.name || '', age: initialProfile.age || '',
@@ -137,7 +144,24 @@ export function mountQuiz(container, {onComplete, onCancel, initialProfile = {}}
     content.querySelector('.bcq-type').textContent = type;
     content.querySelector('h1').textContent = name;
     content.querySelector('.bcq-result p').textContent = story;
-    content.querySelector('button').onclick = () => profileForm(type);
+    const next = content.querySelector('button');
+    if (onType) {
+      next.textContent = finishLabel;
+      const error = document.createElement('p');
+      error.className = 'bcq-error';
+      error.setAttribute('role', 'alert');
+      next.after(error);
+      next.onclick = async () => {
+        if (next.disabled) return;
+        next.disabled = true;
+        error.textContent = '';
+        try { await onType(type); }
+        catch (err) { error.textContent = err?.message || 'Couldn’t save your result. Try again.'; }
+        finally { next.disabled = false; }
+      };
+    } else {
+      next.onclick = () => profileForm(type);
+    }
     focusHeading();
   }
 

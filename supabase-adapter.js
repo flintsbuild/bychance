@@ -33,9 +33,37 @@ function unpackDetails(person) {
   return { ...person, bio, prompt, answer, interests };
 }
 
+const galleryPrefix = "~by-chance-gallery/1~";
+
+function publicProfile(profile) {
+  const photos = (profile.photos || []).filter(photo => typeof photo === "string").slice(0, 3);
+  if (!photos.length && profile.photo) photos.push(profile.photo);
+  const gallery = photos.length > 1 || profile.handle;
+  const photo = gallery ? galleryPrefix + JSON.stringify({photos,handle:profile.handle || ""}) : photos[0] || "";
+  if (photo.length > 262144) throw new Error("Choose smaller photos for your profile.");
+  return {
+    name:profile.name, age:profile.age, type:profile.type, location:profile.location, bio:profile.bio,
+    photo, interests:profile.interests, prompt:profile.prompt, answer:profile.answer
+  };
+}
+
+function readProfile(raw) {
+  const person = unpackDetails(raw);
+  if (!person) return person;
+  if (person.photo?.startsWith(galleryPrefix)) {
+    try {
+      const gallery = JSON.parse(person.photo.slice(galleryPrefix.length));
+      if (Array.isArray(gallery.photos) && gallery.photos.every(photo => typeof photo === "string")) {
+        return { ...person, photos:gallery.photos, photo:gallery.photos[0] || "", handle:gallery.handle || "" };
+      }
+    } catch { /* Early records may have an ordinary photo string. */ }
+  }
+  return { ...person, photos:person.photo ? [person.photo] : [] };
+}
+
 function unpackState(snapshot) {
   if (!snapshot?.me) return snapshot;
-  return { ...snapshot, me: unpackDetails(snapshot.me), peer: unpackDetails(snapshot.peer) };
+  return { ...snapshot, me: readProfile(snapshot.me), peer: readProfile(snapshot.peer) };
 }
 
 /** Load the vendored UMD client only when a Supabase deployment is configured. */
@@ -59,21 +87,27 @@ async function loadClient() {
   return library;
 }
 
-export async function createSupabaseAdapter({ url, key, sessionKey = "guest", rememberSession = false }) {
+export async function openSupabaseClient({ url, key, sessionKey = "guest", rememberSession = false, detectSessionInUrl = false }) {
   const createClient = await loadClient();
   const endpoint = new URL(url, location.origin).href.replace(/\/$/, "");
-  const client = createClient(endpoint, key, {
+  return createClient(endpoint, key, {
     auth: {
       storage: rememberSession ? localStorage : sessionStorage,
       storageKey: `by-chance:${endpoint}:${sessionKey}`,
       persistSession: true,
-      detectSessionInUrl: false
+      detectSessionInUrl
     }
   });
 
+}
+
+export async function createSupabaseAdapter(options) {
+  const endpoint = new URL(options.url, location.origin).href.replace(/\/$/, "");
+  const client = options.accountStore?.client || await openSupabaseClient(options);
   const session = await client.auth.getSession();
   if (session.error) throw new Error(session.error.message);
   if (!session.data.session) {
+    if (options.accountStore) throw new Error("Sign in or enter the demo to continue.");
     const signIn = await client.auth.signInAnonymously();
     if (signIn.error) throw new Error(signIn.error.message);
   }
@@ -84,7 +118,8 @@ export async function createSupabaseAdapter({ url, key, sessionKey = "guest", re
     return data;
   }
 
-  async function wireProfile(profile) {
+  async function wireProfile(input) {
+    const profile = publicProfile(input);
     if (!profile.interests?.length && !profile.prompt && !profile.answer) return profile;
     if (!profileCapability.has(endpoint)) {
       const query = client.rpc("bc_profile_version").then(({ data, error }) => {

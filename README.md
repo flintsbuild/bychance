@@ -1,10 +1,10 @@
 # By Chance
 
-[Open the live app](https://by-chance-social-club.flintbuilds.chatgpt.site/). The public app uses hosted Supabase Auth, PostgreSQL and Realtime. Select **Try the demo** to create a fresh pair of participant links.
+[Open By Chance](https://by-chance-social-club.flintbuilds.chatgpt.site/) on a phone to create a profile, discover people by personality, and see your matches. The live app uses Supabase Auth, PostgreSQL and Realtime.
 
-By Chance is a mobile dating prototype for two people. Each person answers ten quick personality questions. They see one introduction at a time, can like or pass, and get a match when both choose each other. A match opens a chance to talk on video for three minutes.
+Choose a username, add up to three photos and a conversation prompt, then answer ten multiple-choice questions. Discover shows one profile at a time. You can keep browsing after a match and revisit connections in Matches. The rehearsal feed includes fictional people with generated portraits. Their simulated responses are separate from real mutual likes and calls.
 
-Normal signup introduces the person to a compatible participant already waiting, using waiting time to break ties. A participant sees one introduction at a time and can return to their current room. Private invitations and the two-person demo keep their participants together. Four fictional profiles let participants try swipes before their live introduction. Each profile includes interests, a conversation prompt and a personal answer. Choices on sample cards are practice.
+Real profiles enter a private directory once published. The service checks the current access token with Supabase, recommends people by personality, and grants each participant their invitation after both have liked each other. A match can receive up to three randomly timed opportunities for a three-minute video call. The two-person invitation route isolates the participants in a dedicated room.
 
 ## Run locally
 
@@ -18,7 +18,7 @@ You can also use `npm start`. Open http://localhost:3000. Set `PORT` to change t
 
 ## Use Supabase
 
-Supabase Auth gives each browser session an anonymous identity. PostgreSQL stores profiles, likes, invitation windows and call state. The database function verifies room membership and applies each change in a transaction. Supabase Realtime tells connected clients when to read updated room state or exchange WebRTC signaling.
+Supabase Auth supports anonymous guest profiles and email accounts. Email confirmation depends on your project settings. PostgreSQL stores profiles, likes, invitation windows and call state. The database function verifies room membership and applies each change in a transaction. Supabase Realtime tells connected clients when to read updated room state or exchange WebRTC signaling.
 
 ### Hosted Supabase project
 
@@ -47,23 +47,26 @@ The script starts PostgreSQL, GoTrue, PostgREST, Realtime and an HTTP gateway. I
 
 ## Rehearse the two-person flow
 
-1. Use two phones, or two separate browser profiles for a dry run. For actual phones, serve the app at an HTTPS address both phones can open. Camera and microphone access also work on localhost when rehearsing on one computer.
-2. Choose **Try the demo** and copy the partner link to the second device. Continue as Maya on one device and Leo on the other. Each person can also take the quiz and build their own profile.
-3. Swipe or tap through the four labeled sample profiles. Like the live introduction on each device. The app shows the mutual match and waits before inviting the pair to talk. Keep both pages open to see the invitation.
-4. For a faster pitch, select **Open a demo chance**. Join on both devices within the invitation window. Allow camera and microphone access. The shared three-minute timer begins when both participants join. Either participant can hang up early.
-5. To demonstrate a missed connection, leave the invitation unanswered. After three missed chances, the connection closes.
+Use two phones with camera and microphone permissions on an HTTPS origin. Give each participant a separate seat link with the same new, unguessable pair ID. For example, generate a fresh pair of links with this command.
 
-The short invitation schedule is tuned for a live demonstration. For the default demo, leave both rooms open to receive invitations. For notifications after the page has closed, follow the [hosted Web Push setup](supabase/push/README.md). Video travels between browsers over WebRTC. On networks that prevent direct connections, a TURN relay may be needed. Personality scores are playful compatibility estimates.
+```sh
+node -e "const id=crypto.randomUUID(); for(const seat of ['a','b']) console.log('https://by-chance-social-club.flintbuilds.chatgpt.site/?pair='+id+'&seat='+seat)"
+```
+
+Open one link on each phone, choose the sample profiles, and like each other. Keep the pages open to receive the invitation. The demo control can open a chance immediately. Once both participants join, they share one three-minute deadline. Either person can hang up early. Leave all three invitations unanswered to see a connection close.
+
+For alerts after a page closes, see [hosted Web Push setup](supabase/push/README.md). Video travels between browsers over WebRTC. Some networks require a TURN relay. The personality score is a playful compatibility estimate.
 
 ## Worker build
 
-Run `npm ci` followed by `npm run build` to create `dist/server/index.js`. The Worker serves the same mobile interface and uses hosted Supabase. To use your own project, configure `SUPABASE_URL` and `SUPABASE_ANON_KEY` on the Worker.
+Run `npm ci` followed by `npm run build` to create `dist/server/index.js`. The Worker serves the same mobile interface and uses hosted Supabase. To use your own project, configure `SUPABASE_URL` and `SUPABASE_ANON_KEY` on the Worker. Bind a private R2 bucket named `BUCKET` for the multi-person swipe directory. Raw profiles and one-sided likes stay in the bucket. The Worker verifies Supabase identity on each directory request. R2 conditional writes keep simultaneous likes and matches consistent. With no bucket, the normal flow uses the existing database introduction queue. Real-time invitation state and calls use Supabase in both modes.
 
 For a separate rehearsal deployment backed by D1, set `BACKEND=demo`, bind the database as `DB` and apply the migrations under `site-backend/drizzle` in order. A Sites hosting manifest can be supplied in `.openai/hosting.json`.
 
 ## Source
 
-- `quiz.js` handles the ten questions, personality result and adult profile form.
+- `accounts.js` and `onboarding.js` handle sign-in, profile creation, photos and editing. `quiz.js` handles the ten questions.
+- `feed.js` renders swipe cards. `directory.js` and `site-backend/directory.js` implement authenticated real profiles and multi-person matching.
 - `supabase-adapter.js` and `supabase/migrations/` implement the Supabase room workflow.
 - `call.js` handles camera, microphone, WebRTC and the shared deadline.
 - `server.mjs`, `demo-adapter.js` and `room-engine.js` support the local rehearsal server.

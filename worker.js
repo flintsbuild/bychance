@@ -1,4 +1,5 @@
 import assets from './assets.generated.js';
+import { handleDirectory } from './site-backend/directory.js';
 import { handleApi } from './site-backend/api.js';
 
 // The public installation uses Supabase Auth, PostgreSQL and Realtime.
@@ -10,8 +11,11 @@ export default {
   const path=new URL(request.url).pathname;
   if(path.startsWith('/api/')){
    if(env.BACKEND==='demo')return handleApi(request,env);
+   const projectUrl=env.SUPABASE_URL||hostedProject;
+   const publicKey=env.SUPABASE_ANON_KEY||hostedPublishableKey;
+   if(path.startsWith('/api/directory/'))return handleDirectory(request,env.BUCKET,projectUrl,publicKey);
    if(path!=='/api/config')return new Response('Page not found',{status:404});
-   return Response.json({backend:'supabase',url:env.SUPABASE_URL||hostedProject,key:env.SUPABASE_ANON_KEY||hostedPublishableKey,vapidPublicKey:env.VAPID_PUBLIC_KEY||''},{headers:{'Cache-Control':'no-store'}});
+   return Response.json({backend:'supabase',directory:Boolean(env.BUCKET),url:env.SUPABASE_URL||hostedProject,key:env.SUPABASE_ANON_KEY||hostedPublishableKey,vapidPublicKey:env.VAPID_PUBLIC_KEY||''},{headers:{'Cache-Control':'no-store'}});
   }
   if(!['HEAD','GET'].includes(request.method))return new Response(null,{status:405});
   const entry=assets[path==='/'?'/index.html':path];

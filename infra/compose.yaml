@@ -36,7 +36,9 @@ services:
       GOTRUE_JWT_SECRET: ${JWT_SECRET:?}
       GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "true"
       GOTRUE_RATE_LIMIT_ANONYMOUS_USERS: 200
-      GOTRUE_EXTERNAL_EMAIL_ENABLED: "false"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      # This local demo has no mail server. Hosted Supabase projects use their own email settings.
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
       GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
   rest:
     image: postgrest/postgrest:v13.0.8

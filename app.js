@@ -1,156 +1,336 @@
-import { icon } from './icons.js';
-import { mountQuiz } from './quiz.js';
-import { mountCall } from './call.js';
-import { createDemoAdapter } from './demo-adapter.js';
-import { createSupabaseAdapter } from './supabase-adapter.js';
-import { mountDeck } from './deck.js';
-import { alertMode, enableAlerts, announceChance } from './notifications.js';
+import {icon} from './icons.js';
+import {mountOnboarding, mountProfileEditor} from './onboarding.js';
+import {mountFeed, getFeedMatches} from './feed.js';
+import {createAccountStore} from './accounts.js';
+import {createSupabaseAdapter} from './supabase-adapter.js';
+import {createDemoAdapter} from './demo-adapter.js';
+import {createDirectory} from './directory.js';
+import {mountCall} from './call.js';
+import {alertMode, enableAlerts, announceChance} from './notifications.js';
 
 const app = document.querySelector('#app');
-const query = new URLSearchParams(location.search);
-let pair = query.get('pair');
-let seat = query.get('seat');
-if (!/^[a-zA-Z0-9_-]{12,96}$/.test(pair || '') || !['a','b'].includes(seat)) {
-  pair = null; seat = null;
+const phone = document.querySelector('#phone');
+const nav = document.querySelector('#tabs');
+const notice = document.querySelector('#notice');
+const header = document.querySelector('#header-action');
+const params = new URLSearchParams(location.search);
+const seat = params.get('seat');
+const pair = ['a','b'].includes(seat) && /^[a-zA-Z0-9_-]{12,96}$/.test(params.get('pair') || '') ? params.get('pair') : null;
+const sessionKey = pair ? pair+'-'+seat : 'discovery';
+const rooms = new Map();
+const directoryRooms = new Map();
+const activePhases = new Set(['matched','ringing','connecting','calling']);
+const terminalPhases = new Set(['closed','ended','passed']);
+const tabs = { swipe:['Swipe','cards'], matches:['Matches','heart'], profile:['Your Profile','users'] };
+let config, store, account, backend, directory, feed, cleanupPage, call, modal;
+let tab='swipe', candidates=[], pendingMatches=[], eligibleRoom=null, directoryBusy=false, editMode=false;
+let directoryTimer, toastTimer, callRoom=null, roomProblem='', editingGeneration=0;
+
+function html(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
-const samples = {
-  a: { name:'Maya', age:27, location:'Brooklyn, NY', bio:'Weekend ceramicist, morning coffee loyalist. I love the kind of conversation that makes you miss your train.', type:'INFJ', photo:'/images/portrait-1.jpg', interests:['Ceramics','Indie cinema','Coffee'], prompt:'My perfect Sunday', answer:'A bookstore with a resident cat, followed by a long walk with no destination.' },
-  b: { name:'Leo', age:28, location:'Brooklyn, NY', bio:'I design things, burn pancakes, and always have a new neighborhood spot to try. Tell me about your latest obsession.', type:'ENTP', photo:'/images/portrait-2.jpg', interests:['Live music','Design','Cooking'], prompt:'A small hill I’ll die on', answer:'The opening act can be the best part of the gig.' }
-};
-let adapter, config, room, state, subscription, call, deckCleanup, screenKey = '', busy=false;
-const buffered=[];
-const escape = value => String(value??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const btn=(action,label,style='primary',symbol='')=>'<button class="'+style+'" data-do="'+action+'">'+(symbol?icon(symbol,19):'')+label+'</button>';
-const stage=(contents)=>'<section class="stage">'+contents+'</section>';
-const card=(title,description,actions='',label='Your connection',extra='')=>stage('<div class="stage-card"><img class="stage-art" alt="" src="/images/dice.webp"><div class="stage-body"><span class="eyebrow">'+icon('sparkle',16)+escape(label)+'</span><h1>'+escape(title)+'</h1><p>'+escape(description)+'</p>'+extra+actions+'</div></div>');
-function remember(key,value){try{localStorage.setItem(key,value)}catch{}}
-function read(key){try{return localStorage.getItem(key)}catch{return null}}
-const sessionKey=()=> 'bc.current.'+(pair?pair+'.'+seat:'discovery');
-let toastTimer;
-function toast(message){const el=document.querySelector('#toast');el.textContent=message;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',4500)}
-function clearCurrent(){subscription?.(); subscription=null;call?.stop();call=null;deckCleanup?.();deckCleanup=null;screenKey='';buffered.length=0;document.body.classList.remove('call-mode')}
-function home(){
- app.innerHTML='<div class="shell"><section class="hero"><div class="hero-copy"><span class="eyebrow">'+icon('sparkle',15)+' Serendipitous dating</span><h1>Leave it to<br> <em>chance.</em></h1><p class="hero-lead">Meet through personality, skip the small talk, and take a chance on a three-minute video call.</p><div class="hero-actions">'+btn('quiz','Find my type','primary','sparkle')+btn('demo','Try the demo','secondary','video')+'</div><div class="meta">'+icon('clock',15)+' 10 questions <span aria-hidden="true">·</span> About 2 minutes</div></div><figure class="poster"><img src="/images/dice.webp" alt="Two hand-drawn heart dice tumbling through a lavender sky"><figcaption><span>✦ &nbsp; One match at a time</span><i>Three-minute calls</i></figcaption></figure></section><section id="how" class="how-section"><h2>How it works</h2><div class="steps">'+[
- ['sparkle','Find your type','Ten quick questions uncover the personality behind your profile.'],['cards','Meet your match','Discover one person at a time. A mutual like opens a connection.'],['video','Catch your chance','When the invite lands, you have three minutes to meet face to face.']
- ].map(([i,t,p])=>'<article class="step"><div class="step-heading"><span class="icon-tile">'+icon(i,24)+'</span><h3>'+t+'</h3></div><p>'+p+'</p></article>').join('')+'</div></section></div>';
+function photoUrl(photo) {
+  if (typeof photo !== 'string') return '';
+  return /^\/images\/[a-zA-Z\d/_.-]+$/.test(photo) || /^data:image\/(?:jpeg|webp|png);base64,[A-Za-z0-9+/=]+$/.test(photo) ? photo : '';
 }
-function linkFor(role){const u=new URL('/',location.origin);u.searchParams.set('pair',pair);u.searchParams.set('seat',role);return u.href}
-function freshDemo(){const id=crypto.randomUUID().replaceAll('-','');location.assign('/?pair='+id+'&seat=a')}
-function lobby(){
- const p=samples[seat];
- app.innerHTML=stage('<div class="stage-top"><span class="eyebrow">'+icon('users',17)+' Two-person demo</span>'+btn('new','New room','text-btn')+'</div><article class="stage-card"><img class="stage-art" src="/images/dice.webp" alt=""><div class="stage-body"><h1>Your seat is ready.</h1><p>Play as '+p.name+' or build your own profile. Give your partner the other seat to match and meet.</p><div class="demo-select"><img src="'+p.photo+'" alt=""><div><strong>'+p.name+', '+p.age+'</strong><small>'+p.type+' · '+p.location+' · Demo profile</small></div></div>'+btn('sample','Continue as '+p.name,'primary','cards')+btn('quiz','Take the personality quiz','secondary','sparkle')+btn('invite','Copy partner link','text-btn small-link','link')+'</div></article>');
+function portrait(person, cls='avatar-round') {
+  const src=photoUrl(person?.photo || person?.photos?.[0]);
+  return src ? '<img class="'+cls+'" src="'+html(src)+'" alt="">' : '<span aria-hidden="true" class="'+cls+' no-profile-pic">'+html((person?.name||'♡').slice(0,1))+'</span>';
 }
-function quiz(){
- clearCurrent();app.innerHTML=stage('<div id="quiz"></div>');window.scrollTo(0,0);
- mountQuiz(document.querySelector('#quiz'),{initialProfile:pair?samples[seat]:{},onCancel:()=>pair?lobby():home(),onComplete:begin});
+function button(action,label,cls='primary',symbol='') {
+  return '<button type="button" class="'+cls+'" data-action="'+action+'">'+(symbol ? icon(symbol,17) : '')+html(label)+'</button>';
 }
-async function getAdapter(){
- if(adapter) return adapter;
- const resp=await fetch('/api/config'+(pair?'?pair='+encodeURIComponent(pair):''),{cache:'no-store'});
- if(!resp.ok) throw Error('Could not connect. Please try again.');
- config=await resp.json();
- adapter=config.backend==='supabase'||(!config.backend&&config.url&&config.key)
-  ? await createSupabaseAdapter({url:config.url,key:config.key,sessionKey:pair?pair+'-'+seat:'discovery',rememberSession:true})
-  : await createDemoAdapter();
- return adapter;
+function toast(message) {
+  const out=document.querySelector('#toast');out.textContent=message;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>out.textContent='',4500);
 }
-async function begin(profile){
- const db=await getAdapter();
- const code=pair?await db.enterPair(pair,seat,profile):await db.findMatch(profile);
- await watch(code);
+function modalClose(){if(modal){modal.close();modal.remove();modal=null}}
+function openModal(content,key=''){
+  modalClose();modal=document.createElement('dialog');modal.className='match-modal';modal.dataset.key=key;
+  modal.innerHTML='<div class="ui-panel"><button type="button" class="modal-close" data-action="close" aria-label="Close">'+icon('close',18)+'</button>'+content+'</div>';
+  modal.addEventListener('click',event=>{if(event.target===modal)modalClose()});
+  modal.addEventListener('close',event=>{const target=event.currentTarget;if(modal===target)modal=null;target.remove()},{once:true});
+  document.body.append(modal);modal.showModal();
 }
-async function watch(code){
- clearCurrent();room=code;
- const snapshot=await adapter.state(code);remember(sessionKey(),code);render(snapshot);
- subscription=adapter.subscribe(code,render,payload=>{if(call) void call.signal(payload);else if(buffered.length<150) buffered.push(payload)});
+function scope(){return account.id+':'+(pair ? pair+':'+seat : 'public')}
+function heading(title,right=''){return '<div class="tab-heading"><h1>'+html(title)+'</h1>'+right+'</div>'}
+function activeRoomRows(){
+  return [...rooms.values()].filter(r=>r.state?.peer && (activePhases.has(r.state.phase)||['ended','closed'].includes(r.state.phase)));
 }
-function showMyProfile(){
- const p=state?.me;
- if(!p)return;
- const modal=document.createElement('dialog');modal.className='my-profile';
- const details=[p.bio,p.interests?.join(' · '),p.prompt,p.answer].filter(Boolean);
- modal.innerHTML='<form method="dialog"><button class="secondary" aria-label="Close profile">Close</button></form><div class="profile-heading"><span class="profile-type">'+escape(p.type)+'</span><h2>'+escape(p.name)+', '+escape(p.age)+'</h2><span>'+escape(p.location)+'</span></div>'+details.map(line=>'<p>'+escape(line)+'</p>').join('');
- if(p.photo && (/^\/images\/[a-z0-9._-]+$/i.test(p.photo)||/^data:image\/jpeg;base64,/.test(p.photo))){const photo=new Image();photo.className='self-photo';photo.src=p.photo;photo.alt='Your profile photo';modal.prepend(photo)}
- document.body.append(modal);modal.addEventListener('close',()=>modal.remove(),{once:true});modal.showModal();
+function syncNav(){
+  const count=activeRoomRows().filter(r=>activePhases.has(r.state.phase)).length+getFeedMatches(scope()).length;
+  nav.innerHTML=Object.entries(tabs).map(([id,[label,symbol]])=>'<button type="button" data-tab="'+id+'"'+(tab===id?' aria-current="page"':'')+'><span class="tab-icon">'+icon(symbol,22)+(id==='matches'&&count?'<b class="count">'+Math.min(99,count)+'</b>':'')+'</span>'+label+'</button>').join('');
 }
-function invite(){
- const url=linkFor(seat==='a'?'b':'a');
- const show=()=>{const el=document.querySelector('.stage-body')||document.querySelector('.stage');if(!el)return;let field=el.querySelector('.invite-box');if(!field){field=document.createElement('div');field.className='invite-box';el.append(field)}field.textContent=url;};
- if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>toast('Partner link copied.'),show);else show();
+function updateHeader(){
+  header.innerHTML=(pair?button('invite','Partner link','pale-pill','link'):'')+'<button class="avatar-button" data-tab="profile" aria-label="Your Profile">'+portrait(account.profile,'nav-photo')+'</button>';
 }
-function waiting(){
- const desc=pair?'Once your partner enters the other seat, their profile will appear here.':'We’ll show you one person from the waiting pool, chosen by personality fit. Keep this page open.';
- app.innerHTML=card('A little anticipation.',desc,pair?btn('invite','Copy partner link','primary','link'):'','Waiting for an introduction');
+function drawNotice(){
+  const live=[...rooms.values()].find(r=>r.state?.phase==='ringing');
+  if(live){
+    notice.innerHTML='<div class="chance-notice"><p><strong>Your chance is here.</strong><br>'+html(live.state.peer.name)+' has the same call invitation.</p><button data-room="'+html(live.code)+'">View invite</button></div>';
+  }else if(roomProblem){
+    notice.innerHTML='<div class="chance-notice"><p>'+html(roomProblem)+'</p>'+button('retry-live','Retry','pale-pill')+'</div>';
+  }else notice.replaceChildren();
 }
-function deck(s){
- app.innerHTML=stage('<div class="stage-top"><span class="eyebrow">'+icon('cards',16)+' Discover</span>'+btn('self','My profile','text-btn')+'</div><div id="deck"></div>');
- deckCleanup=mountDeck(document.querySelector('#deck'),{me:s.me,peer:s.peer,seat:seat||'single',pair:pair||s.room,onPeerSwipe:liked=>perform(()=>adapter.swipe(room,liked)),onWaiting:waiting});
+function clearPage(){
+  feed?.();feed=null;cleanupPage?.();cleanupPage=null;editMode=false;editingGeneration++;
 }
-function restoreDemoDetails(profile){
- if(!pair||!profile)return profile;
- const original=Object.values(samples).find(p=>p.name===profile.name && p.type===profile.type && p.photo===profile.photo && p.bio===profile.bio);
- if(!original)return profile;
- return {...profile,interests:profile.interests?.length?profile.interests:original.interests,prompt:profile.prompt||original.prompt,answer:profile.answer||original.answer};
+function openTab(next){
+  if(!account?.profile || !tabs[next] || call)return;
+  clearPage();modalClose();tab=next;syncNav();window.scrollTo(0,0);
+  if(next==='swipe')showSwipe();else if(next==='matches')showMatches();else showProfile();
 }
-function render(s){
- s={...s,me:restoreDemoDetails(s.me),peer:restoreDemoDetails(s.peer)};
- state=s;
- const k=[s.phase,s.me.id,s.peer?.id||'',s.mySwipe,s.attempt,s.callEndsAt].join('|');
- if(k===screenKey)return;
- screenKey=k;deckCleanup?.();deckCleanup=null;
- if(s.phase!=='calling'&&call){call.stop();call=null}
- document.body.classList.toggle('call-mode',s.phase==='calling');
- const peer=s.peer?.name||'your match';
- if(s.phase==='waiting' || (s.phase==='discover'&&s.mySwipe===null)){if(pair||s.peer)deck(s);else waiting();return}
- if(s.phase==='discover'){app.innerHTML=card('Like sent.','You’ll find out here if '+peer+' likes you back.','', 'Your introduction');return}
- if(s.phase==='matched'){
-  const remaining=3-s.attempt;
-  const help=config?.vapidPublicKey?'Enable alerts to receive the next invitation.':'Keep this room open to receive the next invitation.';
-  const mode=alertMode();
-  const alerts=mode==='off'?btn('alerts','Enable chance alerts','secondary','clock'):mode==='on'?'<div class="meta">'+icon('clock',15)+' Chance alerts enabled</div>':'';
-  app.innerHTML=card('It’s a match!',peer+' likes you too. A surprise invitation will give you both a chance to meet.',(pair?btn('trigger','Open a demo chance','primary','video'):'')+alerts,'Mutual connection','<div class="call-chance">'+Array.from({length:3},(_,i)=>'<i class="'+(i<remaining?'active':'')+'"></i>').join('')+'</div><p class="muted">'+remaining+' chance'+(remaining===1?'':'s')+' left. '+help+'</p>');return;
- }
- if(s.phase==='ringing'){
-  app.innerHTML=card('Now’s your chance.',peer+' has the same invitation. Join before the window closes to meet for three minutes.',btn('join','Join video call','primary','video'),'Chance '+s.attempt+' of 3','<div class="meta">'+icon('clock',16)+' <span data-deadline></span></div>');updateClock();void announceChance(s);return;
- }
- if(s.phase==='connecting'){app.innerHTML=card('You’re here.', 'Waiting for '+peer+' to join. Your three minutes start when you’re both here.',btn('leave','Leave waiting room','secondary'),'Joining the call','<div class="meta">'+icon('clock',16)+' <span data-deadline></span></div>');updateClock();return}
- if(s.phase==='calling'){
-  app.innerHTML=stage('<div id="call"></div>');
-  call=mountCall(document.querySelector('#call'),{adapter,code:room,callId:room+'-'+s.attempt,selfId:s.me.id,peerId:s.peer.id,peerName:peer,endsAt:s.callEndsAt,iceServers:config?.iceServers||undefined,onEnd:()=>perform(()=>adapter.leaveCall(room))});
-  for(const msg of buffered.splice(0))void call.signal(msg);
-  return;
- }
- const endings={passed:['Paths diverged.','This introduction is complete.'],ended:['Time flew.','Your three-minute encounter with '+peer+' has ended.'],closed:['The moment passed.','All three invitations have expired. This connection is now closed.']};
- const end=endings[s.phase]||['Connection closed.','This encounter is complete.'];
- app.innerHTML=card(end[0],end[1],pair?btn('new','Start a fresh demo','primary','cards'):btn('next','Meet someone new','primary','cards'),'Connection complete');
+function currentPeer(){
+  const s=rooms.get(eligibleRoom)?.state;
+  return s?.phase==='discover' && s.mySwipe===null ? s.peer : null;
 }
-function updateClock(){const el=document.querySelector('[data-deadline]');if(el&&state?.expiresAt)el.textContent=Math.max(0,Math.ceil((state.expiresAt-Date.now())/1000))+'s to join'}
-setInterval(updateClock,500);
-async function perform(action){
- if(busy)return;
- busy=true;const buttons=[...app.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);
- try {const next=await action();if(next?.phase)render(next)}
- catch(e){toast(e.message||'Could not update the room. Try again.');if(room&&adapter)try{render(await adapter.state(room))}catch{}}
- finally{busy=false;buttons.forEach(b=>b.disabled=false)}
+function updateFeed(){
+  if(!feed)return;
+  feed.setPeer?.(currentPeer(),null);
+  feed.setCandidates?.(candidates);
 }
-document.addEventListener('click',e=>{
- const b=e.target.closest('[data-do]');if(!b)return;
- const a=b.dataset.do;
- if(a==='self')showMyProfile();
- else if(a==='quiz')quiz();
- else if(a==='new'||a==='demo')freshDemo();
- else if(a==='sample')void perform(()=>begin(samples[seat]));
- else if(a==='invite')invite();
- else if(a==='trigger')void perform(()=>adapter.triggerChance(room));
- else if(a==='join')void perform(()=>adapter.joinCall(room));
- else if(a==='leave')void perform(()=>adapter.leaveCall(room));
- else if(a==='next')void perform(()=>begin(state.me));
- else if(a==='alerts')void perform(async()=>{const enabled=await enableAlerts(config?.vapidPublicKey?{vapidPublicKey:config.vapidPublicKey,adapter,room}:undefined);screenKey='';render(state);toast(enabled==='on'?'Chance alerts enabled.':'Check your browser’s notification settings.')});
+function showSwipe(){
+  const fit='<span class="pale-pill">'+icon('sparkle',15)+html(account.profile.type)+'</span>';
+  app.innerHTML=heading('Swipe',fit)+'<div id="feed"></div>';
+  feed=mountFeed(app.querySelector('#feed'),{
+    me:account.profile,peer:currentPeer(),candidates,scope:scope(),
+    onPeerSwipe:swipeReal,
+    onSampleMatch:person=>{toast('Demo match with '+person.name+'. See Matches.');syncNav()},
+  });
+  updateFeed();
+}
+async function swipeReal(liked,person){
+  if(directory){
+    const result=await directory.decide(person.id,liked);
+    candidates=candidates.filter(p=>p.id!==person.id);
+    if(result.matched&&result.match)await attachMutual(result.match);
+    void refreshDirectory();
+    return;
+  }
+  const active=rooms.get(eligibleRoom);
+  if(!active || active.state?.peer?.id!==person.id)throw Error('This introduction has changed. Try the next profile.');
+  acceptSnapshot(active,await backend.swipe(active.code,liked));
+}
+function matchStatus(phase){
+  return {matched:'Waiting for a chance',ringing:'Invitation open',connecting:'Waiting for your match',calling:'On the call',closed:'Three chances missed',ended:'Call finished',waiting:'Matched',discover:'Matched'}[phase]||'Matched';
+}
+function row(person,attribute,status,badge,live=false){
+  return '<button class="match-item" '+attribute+'><span class="match-head">'+portrait(person)+'<span><span class="match-name">'+html(person.name)+', '+html(person.age)+'</span><span class="match-sub">'+html(status)+'</span></span><span class="match-badge'+(live?' live':'')+'">'+html(badge)+'</span></span></button>';
+}
+function showMatches(){
+  const samples=getFeedMatches(scope());
+  const actual=activeRoomRows().sort((a,b)=>Number(b.state.phase==='ringing')-Number(a.state.phase==='ringing'));
+  const warming=pendingMatches.filter(m=>!actual.some(r=>r.key===m.key));
+  let body='';
+  if(actual.length||warming.length){
+    body+='<div class="matches-list">'+actual.map(r=>row(r.state.peer,'data-room="'+html(r.code)+'"',matchStatus(r.state.phase),r.state.phase==='ringing'?'Join':'View',r.state.phase==='ringing')).join('')+
+      warming.map(m=>row(m.peer,'data-mutual="'+html(m.key)+'"','Waiting for a chance','View')).join('')+'</div>';
+  }
+  if(samples.length){
+    body+='<h2 class="group-title">Demo matches</h2><div class="matches-list">'+samples.map(p=>row(p,'data-sample="'+html(p.id)+'"',p.type+' · '+p.location,'Demo')).join('')+'</div>';
+  }
+  if(!body){
+    body='<section class="ui-panel empty-panel"><span class="empty-art">'+icon('heart',30)+'</span><h2>Your matches go here.</h2><p>When you both like each other, you’ll get a chance to meet on a three-minute video call.</p>'+button('swipe','Start swiping','primary','cards')+'</section>';
+  }
+  app.innerHTML=heading('Matches')+body;
+}
+function showProfile(){
+  const p=account.profile;
+  const photos=(p.photos?.length?p.photos:[p.photo]).map(photoUrl).filter(Boolean);
+  const identity='<article class="profile-identity">'+portrait(p,'profile-cover')+'<div class="details"><h2>'+html(p.name)+', '+html(p.age)+'</h2><div class="meta">'+(p.handle?'@'+html(p.handle)+' &nbsp;·&nbsp; ':'')+icon('pin',15)+html(p.location)+'</div>'+
+    button('edit','Edit profile','primary')+'</div></article>';
+  const about='<section class="profile-section"><h2>About me</h2><p>'+html(p.bio)+'</p><div class="interest-list">'+(p.interests||[]).map(i=>'<span>'+html(i)+'</span>').join('')+'</div></section>';
+  const prompt=p.prompt&&p.answer?'<section class="profile-section"><p class="question">'+html(p.prompt)+'</p><p>'+html(p.answer)+'</p></section>':'';
+  const gallery=photos.length?'<section class="profile-section"><h2>My photos</h2><div class="photos-list">'+photos.map((src,i)=>'<img src="'+html(src)+'" alt="Profile photo '+(i+1)+'">').join('')+'</div></section>':'';
+  const accountInfo=account.isGuest?'Guest account on this browser':account.email||'Signed in';
+  const accountActions=(pair?button('invite','Copy partner link','secondary','link'):'')+button('new','New two-phone demo','secondary','video')+(!account.isGuest?button('signout','Sign out','secondary'):'');
+  app.innerHTML=heading('Your Profile','<span class="pale-pill">'+icon('sparkle',15)+html(p.type)+'</span>')+identity+about+prompt+gallery+
+    '<section class="profile-section"><h2>Account</h2><p>'+html(accountInfo)+'</p><div class="btn-row">'+accountActions+'</div></section>';
+}
+function editProfile(){
+  clearPage();editMode=true;
+  cleanupPage=mountProfileEditor(app,{profile:account.profile,onCancel:()=>openTab('profile'),onSave:async profile=>{
+    account=await store.saveProfile(profile);updateHeader();openTab('profile');toast('Profile saved.');
+    if(directory)await directory.publish(profile);
+    for(const entry of rooms.values())if(entry.key&&entry.seat&&!terminalPhases.has(entry.state?.phase))await backend.enterPair(entry.key,entry.seat,profile);
+  }});
+}
+function showRoom(code){
+  const r=rooms.get(code),s=r?.state;if(!s?.peer)return;
+  const name=s.peer.name;
+  let contents='';
+  if(s.phase==='ringing')contents='<h2>Meet '+html(name)+' now?</h2><p>Join before this invitation expires. Your three minutes start when both of you arrive.</p><p class="room-counter" data-until="'+s.expiresAt+'"></p>'+button('join','Join video call','primary','video');
+  else if(s.phase==='connecting')contents='<h2>You’re ready.</h2><p>Waiting for '+html(name)+' to join.</p><p class="room-counter" data-until="'+s.expiresAt+'"></p>'+button('leave','Leave waiting room','secondary');
+  else if(['closed','ended'].includes(s.phase))contents='<h2>'+html(name)+'</h2><p>'+html(matchStatus(s.phase))+'. This connection is complete.</p>';
+  else {
+    contents='<h2>You and '+html(name)+'</h2><p>You both liked each other. Keep swiping. You’ll both see an invitation when a chance opens.</p><div class="pale-pill">'+Math.max(0,3-s.attempt)+' chances left</div>';
+    if(pair&&s.phase==='matched')contents+=button('trigger','Open a demo chance','primary','video');
+    if(alertMode()==='off')contents+=button('alerts','Enable chance alerts','secondary','clock');
+    if(!config.vapidPublicKey)contents+='<p class="muted">Keep By Chance open for live invitations.</p>';
+  }
+  openModal(portrait(s.peer,'avatar-round modal-avatar')+contents,code);tick();
+}
+function showSample(id){
+  const p=getFeedMatches(scope()).find(m=>m.id===id);if(!p)return;
+  openModal(portrait(p,'avatar-round modal-avatar')+'<span class="pale-pill">Demo match</span><h2>'+html(p.name)+', '+html(p.age)+'</h2><p>'+html(p.bio)+'</p><p class="muted">This fictional profile lets you try matching. Video invitations are for two live members.</p>'+button('swipe','Back to swiping','secondary'));
+}
+function tick(){
+  document.querySelectorAll('[data-until]').forEach(el=>{el.textContent=Math.max(0,Math.ceil((Number(el.dataset.until)-Date.now())/1000))+' seconds left to join'});
+}
+setInterval(tick,500);
+function startCall(entry){
+  if(call || !entry.state?.peer)return;
+  const s=entry.state;modalClose();clearPage();phone.classList.add('in-call');callRoom=entry.code;
+  call=mountCall(app,{adapter:backend,code:entry.code,callId:entry.code+'-'+s.attempt,selfId:s.me.id,peerId:s.peer.id,peerName:s.peer.name,endsAt:s.callEndsAt,iceServers:config.iceServers||undefined,
+    onEnd:()=>{backend.leaveCall(entry.code).then(next=>acceptSnapshot(entry,next)).catch(e=>{finishCall();toast(e.message)})}});
+  for(const signal of entry.signals.splice(0))void call.signal(signal);
+}
+function finishCall(){
+  call?.stop();call=null;callRoom=null;phone.classList.remove('in-call');openTab('matches');
+}
+function acceptSnapshot(entry,s){
+  if(!account || !rooms.has(entry.code))return;
+  const old=entry.state;entry.state=s;
+  if(entry.autoLike&&s.phase==='discover'&&s.mySwipe===null&&!entry.voting){
+    entry.voting=true;backend.swipe(entry.code,true).then(v=>acceptSnapshot(entry,v)).catch(e=>toast(e.message)).finally(()=>entry.voting=false);
+  }
+  if(s.phase==='calling'){startCall(entry);return}
+  if(callRoom===entry.code)finishCall();
+  if(old && old.phase===s.phase && old.mySwipe===s.mySwipe && old.peer?.id===s.peer?.id && old.attempt===s.attempt && old.peer?.photo===s.peer?.photo)return;
+  if(s.phase==='matched'&&old?.phase==='discover')toast('It’s a match with '+s.peer.name+'!');
+  if(s.phase==='ringing')void announceChance(s);
+  if(!call){
+    syncNav();drawNotice();
+    if(tab==='matches')showMatches();
+    if(tab==='swipe')updateFeed();
+    if(modal?.dataset.key===entry.code)showRoom(entry.code);
+  }
+  if(!pair&&!directory&&terminalPhases.has(s.phase)&&eligibleRoom===entry.code){
+    eligibleRoom=null;void connectLive();
+  }
+  if(terminalPhases.has(s.phase))entry.unsubscribe?.();
+}
+async function trackRoom(code,options={}){
+  if(rooms.has(code))return rooms.get(code);
+  const entry={code,...options,unsubscribe:null,state:null,signals:[]};
+  rooms.set(code,entry);
+  try {
+    const snapshot=await backend.state(code);
+    acceptSnapshot(entry,snapshot);
+    if(!terminalPhases.has(snapshot.phase))entry.unsubscribe=backend.subscribe(code,s=>acceptSnapshot(entry,s),payload=>{
+      if(call && callRoom===code)void call.signal(payload);
+      else if(entry.state?.phase==='calling'&&entry.signals.length<100)entry.signals.push(payload);
+    });
+    return entry;
+  }catch(err){rooms.delete(code);throw err}
+}
+async function attachMutual(match){
+  if(directoryRooms.has(match.key))return directoryRooms.get(match.key);
+  const task=(async()=>{
+    const code=await backend.enterPair(match.key,match.seat,account.profile);
+    await trackRoom(code,{autoLike:true,key:match.key,seat:match.seat});
+    return code;
+  })().catch(e=>{directoryRooms.delete(match.key);throw e});
+  directoryRooms.set(match.key,task);return task;
+}
+async function refreshDirectory(){
+  if(!directory||directoryBusy||document.visibilityState==='hidden')return;
+  directoryBusy=true;
+  const owner=account.id;
+  try{
+    const [next,mutuals]=await Promise.all([directory.candidates(account.profile.type),directory.matches()]);
+    if(account?.id!==owner)return;
+    candidates=next;pendingMatches=mutuals;updateFeed();
+    await Promise.all(mutuals.map(attachMutual));
+    roomProblem='';drawNotice();
+    if(tab==='matches'&&!call)showMatches();
+  }catch(e){if(account?.id===owner){roomProblem='Live introductions are reconnecting.';drawNotice()}}
+  finally{directoryBusy=false}
+}
+let startingLive=false;
+async function connectLive(){
+  if(startingLive||!account?.profile)return;startingLive=true;
+  try{
+    if(directory){
+      await directory.publish(account.profile);
+      await refreshDirectory();
+      if(!directoryTimer)directoryTimer=setInterval(refreshDirectory,7500);
+    }else{
+      const fresh=pair?await backend.enterPair(pair,seat,account.profile):await backend.findMatch(account.profile);
+      eligibleRoom=fresh;await trackRoom(fresh,{key:pair,seat:pair?seat:null});
+      // History contains only real connection IDs; photo and live state stay on the server.
+      if(!account.history?.some(h=>h.code===fresh && h.scope===sessionKey))await store.rememberRoom(fresh,{scope:sessionKey}).catch(()=>{});
+    }
+    if(!directory)roomProblem='';
+  }catch(e){
+    roomProblem=/seat already|seat is|seat has|occupied/i.test(e.message)?'This demo seat is already in use. Start a new two-phone demo in Your Profile.':'Your live introductions could not load. You can keep swiping.';
+  }finally{startingLive=false;drawNotice()}
+}
+async function enter(next){
+  if(!next?.profile?.type)throw Error('Finish your profile and personality quiz first.');
+  account=next;
+  backend=config.backend==='supabase'?await createSupabaseAdapter({...config,sessionKey,rememberSession:true,accountStore:store}):await createDemoAdapter();
+  directory=!pair&&config.directory?createDirectory(store):null;
+  phone.classList.add('signed');nav.hidden=false;updateHeader();openTab('swipe');
+  if(!pair&&!directory)for(const h of (account.history||[]).filter(h=>h.scope===sessionKey))void trackRoom(h.code).catch(()=>{});
+  void connectLive();
+}
+function signUp(initial=null){
+  clearPage();
+  cleanupPage=mountOnboarding(app,{accountStore:store,initialAccount:initial,onResume:enter,
+    onComplete:async profile=>enter(await store.saveProfile(profile))});
+}
+async function signOut(){
+  await store.signOut();
+  location.reload();
+}
+function newPair(){
+  const invite=crypto.randomUUID().replaceAll('-','');
+  location.assign('/?pair='+invite+'&seat=a');
+}
+async function copyInvite(){
+  const url=new URL('/',location.origin);url.searchParams.set('pair',pair);url.searchParams.set('seat',seat==='a'?'b':'a');
+  try {await navigator.clipboard.writeText(url.href);toast('Partner link copied.')}
+  catch{openModal('<h2>Partner link</h2><p>Open this link on the other phone.</p><input class="invite-box" readonly aria-label="Partner link" value="'+html(url.href)+'">');modal.querySelector('input').select()}
+}
+document.addEventListener('click',async event=>{
+  const switcher=event.target.closest('[data-tab]');if(switcher){openTab(switcher.dataset.tab);return}
+  const selected=event.target.closest('[data-room]');if(selected){showRoom(selected.dataset.room);return}
+  const sample=event.target.closest('[data-sample]');if(sample){showSample(sample.dataset.sample);return}
+  const mutual=event.target.closest('[data-mutual]');if(mutual){const m=pendingMatches.find(m=>m.key===mutual.dataset.mutual);if(m)openModal('<h2>You and '+html(m.peer.name)+'</h2><p>Your connection is ready. A surprise invitation will appear when a chance opens.</p>');return}
+  const el=event.target.closest('[data-action]');if(!el)return;
+  const action=el.dataset.action,code=modal?.dataset.key,entry=rooms.get(code);
+  if(action==='close'){modalClose();return}
+  if(action==='swipe'){openTab('swipe');return}
+  if(action==='edit'){editProfile();return}
+  if(action==='new'){newPair();return}
+  if(action==='invite'){void copyInvite();return}
+  if(action==='retry-live'){void connectLive();return}
+  if(action==='signout'){openModal('<h2>Sign out?</h2><p>Your profile and matches will be here when you sign in again.</p>'+button('confirm-signout','Sign out','primary')+button('close','Stay signed in','secondary'));return}
+  if(action==='confirm-signout'){await signOut().catch(e=>toast(e.message));return}
+  if(!entry)return;
+  el.disabled=true;
+  try{
+    if(action==='alerts'){
+      const mode=await enableAlerts(config.vapidPublicKey?{vapidPublicKey:config.vapidPublicKey,adapter:backend,room:code}:undefined);
+      toast(mode==='on'?'Chance alerts enabled.':'Check your browser’s notification settings.');showRoom(code);return;
+    }
+    if(action==='trigger')acceptSnapshot(entry,await backend.triggerChance(code));
+    if(action==='join')acceptSnapshot(entry,await backend.joinCall(code));
+    if(action==='leave')acceptSnapshot(entry,await backend.leaveCall(code));
+  }catch(e){toast(e.message)}finally{el.disabled=false}
 });
-document.querySelector('.howlink').addEventListener('click',e=>{if(!document.querySelector('#how')){e.preventDefault();location.assign('/#how')}});
-async function start(){
- if(pair)lobby();else home();
- const saved=read(sessionKey());
- if(saved&&!location.hash)try{await getAdapter();await watch(saved)}catch{if(pair)lobby();else home()}
+document.querySelector('.wordmark').addEventListener('click',e=>{if(pair||account?.profile){e.preventDefault();if(account?.profile)openTab('swipe')}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void refreshDirectory()});
+async function boot(){
+  try{
+    const response=await fetch('/api/config',{cache:'no-store'});if(!response.ok)throw Error('The service could not be reached.');
+    config=await response.json();store=await createAccountStore({...config,sessionKey});
+    const initial=await store.current();
+    if(initial?.profile?.type)await enter(initial);else signUp(initial);
+  }catch(e){
+    app.innerHTML='<section class="ui-panel"><h2>Let’s reconnect.</h2><p>'+html(e.message)+'</p><button type="button" id="reload" class="primary">Try again</button></section>';
+    document.querySelector('#reload').onclick=()=>location.reload();
+  }
 }
-void start();
+void boot();
