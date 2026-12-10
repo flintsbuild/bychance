@@ -1,0 +1,69 @@
+.bc-quiz {
+  --bcq-plum: #321d38;
+  --bcq-muted: #66566b;
+  --bcq-coral: #ff805e;
+  --bcq-line: #dcd2e2;
+  position: relative;
+  width: 100%;
+  max-width: 510px;
+  margin: 0 auto;
+  min-height: 76svh;
+  color: var(--bcq-plum);
+  font: 400 15px/1.5 'DM Sans', 'Helvetica Neue', sans-serif;
+}
+.bc-quiz *, .bc-quiz *::before, .bc-quiz *::after { box-sizing: border-box; }
+.bc-quiz button, .bc-quiz input, .bc-quiz textarea { font: inherit; color: inherit; }
+.bc-quiz button { cursor: pointer; }
+.bc-quiz button:focus-visible, .bc-quiz input:focus-visible, .bc-quiz textarea:focus-visible, .bcq-photo:focus-within {
+  outline: 3px solid #9a5fbb; outline-offset: 3px;
+}
+.bcq-top { display: flex; align-items: center; gap: 12px; padding: 14px 4px; font-size: 14px; font-weight: 650; }
+.bcq-back { border: 1px solid var(--bcq-line); background: #fffaf8; border-radius: 50%; width: 42px; height: 42px; font-size: 22px!important; line-height: 1!important; }
+.bcq-content { padding: clamp(16px,5vw,30px) 4px 32px; }
+.bcq-progress { display: flex; width: 100%; gap: 4px; margin: 4px 0 26px; }
+.bcq-progress span { height: 4px; flex: 1; border-radius: 4px; background: #e2d9e7; }
+.bcq-progress .bcq-filled { background: var(--bcq-plum); }
+.bcq-counter, .bcq-type { font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.bc-quiz h1 {
+  margin: 12px 0 24px;
+  color: var(--bcq-plum);
+  font: 400 clamp(36px, 9.7vw, 53px)/1.04 'Instrument Serif', Georgia, serif;
+  letter-spacing: -.035em;
+}
+.bc-quiz h1:focus { outline: none; }
+.bcq-options { display: flex; flex-direction: column; gap: 12px; margin-top: 28px; }
+.bcq-option {
+  position: relative; background: #fffcf8; border: 1px solid var(--bcq-line); border-radius: 17px; padding: 18px 48px 18px 20px;
+  min-height: 72px; text-align: left; line-height: 1.4!important; font-weight: 550!important; transition: border-color .15s, background-color .15s;
+}
+.bcq-option::after { content: ''; position: absolute; right: 18px; top: 50%; width: 19px; height: 19px; border-radius: 100%; border: 1.5px solid #a28ea9; transform: translateY(-50%); }
+@media (hover:hover) { .bcq-option:hover { background: #f5edfa; border-color: #ac96b5; } }
+.bcq-option:active, .bcq-selected { background: #f0e5f6; border-color: var(--bcq-plum); }
+.bcq-selected::after { background: var(--bcq-plum); box-shadow: inset 0 0 0 4px #f0e5f6; }
+.bcq-result { padding: 42px 26px; color: var(--bcq-plum); background: #eee4f6; border: 1px solid #e0d2ea; border-radius: 26px; }
+.bcq-type { display: inline-flex; padding: 5px 11px; border-radius: 20px; background: var(--bcq-plum); color: #fff7f9; }
+.bcq-result h1 { margin: 24px 0 14px; }
+.bcq-result p, .bcq-sub, .bcq-note { margin: 0; color: var(--bcq-muted); line-height: 1.6; }
+.bcq-note { margin: 18px 2px 24px; font-size: 14px; }
+.bcq-sub { margin: -12px 0 16px; }
+.bcq-primary {
+  border: 1px solid transparent; background: var(--bcq-plum); color: white!important; font-weight: 650!important;
+  border-radius: 100px; min-height: 52px; width: 100%; padding: 10px 22px; display: flex; align-items: center; justify-content: center; gap: 14px;
+}
+.bcq-primary:disabled { opacity: .6; cursor: progress; }
+.bcq-primary span { font-size: 19px; }
+.bcq-form { display: grid; gap: 17px; margin-top: 18px; }
+.bcq-form label { display: block; font-weight: 600; font-size: 14px; }
+.bcq-form small { color: var(--bcq-muted); font-size: 12px; font-weight: 400; margin-left: 3px; }
+.bcq-form input:not([type=file]), .bcq-form textarea {
+  background: #fffcf9; border: 1px solid var(--bcq-line); border-radius: 13px; width: 100%; padding: 12px 14px; margin-top: 6px; font-size: 16px; font-weight: 400;
+}
+.bcq-form textarea { resize: vertical; min-height: 78px; display: block; }
+.bcq-pair { display: grid; grid-template-columns: minmax(0, 1fr) 90px; gap: 12px; }
+.bcq-form .bcq-photo { display: flex; align-items: center; gap: 12px; position: relative; width: fit-content; cursor: pointer; }
+.bcq-photo input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.bcq-photo-text small { display: block; margin-left: 0; }
+.bcq-avatar { width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: #eee2f5; border: 1px solid var(--bcq-line); overflow: hidden; }
+.bcq-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.bcq-error { font-size: 14px; color: #942643; margin: 0; }
+.bcq-error:empty { display: none; }

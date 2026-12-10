@@ -1,0 +1,44 @@
+.bc-call {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: min(660px, 87dvh);
+  height: 100%;
+  overflow: hidden;
+  border-radius: 26px;
+  color: #fff9ee;
+  font-family: "DM Sans", system-ui, sans-serif;
+  background: radial-gradient(ellipse at 40% 32%, #514231 0%, #302c27 52%, #181816 100%);
+}
+.bc-call [hidden] { display: none !important; }
+.bc-call video { object-fit: cover; }
+.bc-call-remote { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.bc-call-visible { opacity: 1; }
+.bc-call-top { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 25px 22px 54px; background: linear-gradient(#171610aa, transparent); }
+.bc-call-kicker { font-family: "DM Serif Text", Georgia, serif; font-size: 15px; font-style: italic; }
+.bc-call .bc-call-name { margin: 6px 0 0; color: inherit; font: 500 clamp(26px, 6vw, 38px)/1.05 "DM Serif Text", Georgia, serif; overflow-wrap: anywhere; }
+.bc-call-timer { padding: 9px 13px; border: 1px solid #ffffff69; border-radius: 24px; background: #24201fb8; font: 600 16px/1.1 "DM Sans", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.bc-call-center { position: absolute; inset: 50% 18px auto; transform: translateY(-50%); display: grid; justify-items: center; text-align: center; }
+.bc-call-initial { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; font: 400 38px/1 "DM Serif Text",Georgia,serif; background: #c4a787; color: #302a24; }
+.bc-call-status { max-width: 32ch; margin: 16px 0; color: inherit; font: 500 15px/1.5 "DM Sans",system-ui,sans-serif; }
+.bc-call button { cursor: pointer; -webkit-tap-highlight-color: transparent; font-family: inherit; }
+.bc-call button:focus-visible { outline: 3px solid #fff2a8; outline-offset: 3px; }
+.bc-call-retry { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.bc-call-retry button,.bc-call-play { border: 1px solid #f9eed170; border-radius: 18px; padding: 9px 14px; background: #23231f; color: #fff8eb; font-size: 13px; }
+.bc-call-local { position: absolute; inset: 92px 16px auto auto; z-index: 2; width: 21%; max-width: 112px; aspect-ratio: 3/4; overflow: hidden; border: 1px solid #ffffff6b; border-radius: 14px; background: #312e2b; box-shadow: 0 4px 16px #0004; }
+.bc-call-local video { width: 100%; height: 100%; transform: scaleX(-1); }
+.bc-call-local span { position: absolute; bottom: 5px; left: 6px; padding: 1px 5px; border-radius: 6px; font-size: 11px; background: #15130fa3; }
+.bc-call-play { position: absolute; inset: auto auto 115px 50%; transform: translateX(-50%); white-space: nowrap; }
+.bc-call-controls { position: absolute; inset: auto 0 0; display: flex; justify-content: center; gap: 20px; padding: 37px 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent,#171612d9); }
+.bc-call-controls button { min-width: 56px; display: grid; justify-items: center; gap: 7px; background: none; border: 0; padding: 3px; color: #fff; font-weight: 500; font-size: 12px; }
+.bc-call-controls button i { position: relative; display: block; width: 48px; height: 48px; border-radius: 50%; background: #514d47; }
+.bc-call-controls button[aria-pressed="true"] i { background: #efeadc; color: #372e29; }
+.bc-call-controls button:disabled { opacity: .5; }
+.bc-call-controls button .bc-call-phone-icon { background: #c14d42; }
+.bc-call-controls i::before,.bc-call-controls i::after { content: ""; position: absolute; box-sizing: border-box; }
+.bc-call-mic-icon::before { left: 21px; top: 12px; width: 7px; height: 15px; background: currentColor; border-radius: 9px; }
+.bc-call-mic-icon::after { left: 16px; top: 21px; width: 17px; height: 11px; border: 2px solid currentColor; border-top: 0; border-radius: 0 0 10px 10px; }
+.bc-call-camera-icon::before { left: 12px; top: 17px; width: 16px; height: 14px; border: 2px solid currentColor; border-radius: 3px; }
+.bc-call-camera-icon::after { left: 29px; top: 18px; border: solid transparent; border-width: 5px 6px 5px 0; border-right-color: currentColor; }
+.bc-call-phone-icon::before { width: 24px; height: 13px; left: 12px; top: 19px; border: 5px solid currentColor; border-bottom: 0; border-radius: 50% 50% 2px 2px; }

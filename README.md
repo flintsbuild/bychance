@@ -1,0 +1,60 @@
+# By Chance
+
+By Chance is a mobile dating prototype for two people. Each person answers ten quick personality questions. They see one introduction at a time, can like or pass, and get a match when both choose each other. A match opens a chance to talk on video for three minutes.
+
+## Run locally
+
+Use Node.js 22.12 or later. The browser client is included in this repository.
+
+```sh
+node server.mjs
+```
+
+Open http://localhost:3000. Set `PORT` to change the listening port. With no Supabase settings, the local server stores demo rooms in memory. Restarting it clears them.
+
+## Use Supabase
+
+Supabase Auth gives each browser session an anonymous identity. PostgreSQL stores profiles, likes, invitation windows and call state. The database function verifies room membership and applies each change in a transaction. Supabase Realtime tells connected clients when to read updated room state or exchange WebRTC signaling.
+
+### Hosted Supabase project
+
+1. Enable **Allow anonymous sign-ins** in the project's Authentication settings.
+2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow.
+3. Copy the project URL and its publishable key (or legacy anon key). Start the app with both values in its environment.
+
+```sh
+export SUPABASE_URL='https://YOUR_PROJECT.supabase.co'
+export SUPABASE_ANON_KEY='YOUR_PUBLISHABLE_KEY'
+node server.mjs
+```
+
+The app serves this configuration to the browser. Only supply a publishable or anon key here. Keep the secret key, service-role key and database password private.
+
+### Self-hosted Supabase rehearsal
+
+With Docker Engine and the Compose plugin available, run the following from the repository root on Linux or macOS.
+
+```sh
+sh infra/start.sh
+node server.mjs
+```
+
+The script starts PostgreSQL, GoTrue, PostgREST, Realtime and an HTTP gateway. It generates credentials outside the checkout and runs the migration. The app proxies Supabase requests and WebSockets through its own origin. The local gateway listens on port 54321. Keep the generated state directory for later runs.
+
+## Rehearse the two-person flow
+
+1. Use two phones, or two separate browser profiles for a dry run. For actual phones, serve the app at an HTTPS address both phones can open. Camera and microphone access also work on localhost when rehearsing on one computer.
+2. Open the same room on both devices using the two-person demo or the room invitation. Keep each browser on its own participant's link.
+3. Like each other. The app shows the mutual match and waits before inviting the pair to talk. Keep both pages open to see the invitation.
+4. Join on both devices within the invitation window. Allow camera and microphone access. The shared three-minute timer begins when both participants join. Either participant can hang up early.
+5. To demonstrate a missed connection, leave the invitation unanswered. After three missed chances, the connection closes.
+
+The short invitation schedule is tuned for a live demonstration. Notifications depend on the page being active. Video travels between browsers over WebRTC. On networks that prevent direct connections, a TURN relay may be needed. Personality scores are playful compatibility estimates.
+
+## Source
+
+- `quiz.js` handles the ten questions, personality result and adult profile form.
+- `supabase-adapter.js` and `supabase/migrations/` implement the Supabase room workflow.
+- `call.js` handles camera, microphone, WebRTC and the shared deadline.
+- `server.mjs`, `demo-adapter.js` and `room-engine.js` support the local rehearsal server.
+- `site-backend/` implements the room API for the hosted demo worker.

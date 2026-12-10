@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1796944340674,
+      "tag": "0000_chance_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796944437631,
+      "tag": "0001_backend_pins",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796944522780,
+      "tag": "0002_matchmaking",
+      "breakpoints": true
+    }
+  ]
+}
