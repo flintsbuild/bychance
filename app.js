@@ -1,7 +1,7 @@
 import {icon} from './icons.js';
-import {mountOnboarding, mountProfileEditor} from './onboarding.js';
+import {mountOnboarding, mountProfileEditor, mountDemoProfileSetup} from './onboarding.js';
 import {mountFeed, getFeedMatches} from './feed.js';
-import {createAccountStore, initializeDemoSeat} from './accounts.js';
+import {createAccountStore, saveDemoSeat} from './accounts.js';
 import {getDemoPersona} from './demo-personas.js';
 import {createSupabaseAdapter} from './supabase-adapter.js';
 import {createDemoAdapter} from './demo-adapter.js';
@@ -96,8 +96,7 @@ function updateFeed(){
   feed.setCandidates?.(candidates);
 }
 function showSwipe(){
-  const fit='<span class="pale-pill">'+icon('sparkle',15)+html(account.profile.type)+'</span>';
-  app.innerHTML=heading('Swipe',fit)+'<div id="feed"></div>';
+  app.innerHTML=heading('Swipe')+'<div id="feed"></div>';
   feed=mountFeed(app.querySelector('#feed'),{
     me:account.profile,peer:currentPeer(),candidates,scope:scope(),
     onPeerSwipe:swipeReal,
@@ -133,7 +132,7 @@ function showMatches(){
       warming.map(m=>row(m.peer,'data-mutual="'+html(m.key)+'"','Waiting for a chance','View')).join('')+'</div>';
   }
   if(samples.length){
-    body+='<h2 class="group-title">Demo matches</h2><div class="matches-list">'+samples.map(p=>row(p,'data-sample="'+html(p.id)+'"',p.type+' · '+p.location,'Demo')).join('')+'</div>';
+    body+='<h2 class="group-title">Demo matches</h2><div class="matches-list">'+samples.map(p=>row(p,'data-sample="'+html(p.id)+'"',p.location,'Demo')).join('')+'</div>';
   }
   if(!body){
     body='<section class="ui-panel empty-panel"><span class="empty-art">'+icon('heart',30)+'</span><h2>Your matches go here.</h2><p>When you both like each other, you’ll get a chance to meet on a three-minute video call.</p>'+button('swipe','Start swiping','primary','cards')+'</section>';
@@ -152,7 +151,7 @@ function showProfile(){
   const preference={men:'Men',women:'Women',everyone:'Everyone'}[p.showMe];
   const discovery=preference?'<section class="profile-section"><h2>Discovery</h2><p>Show me: '+html(preference)+'</p></section>':'';
   const accountActions=(pair?button('invite','Copy partner link','secondary','link'):'')+button('new','New two-phone demo','secondary','video')+(!account.isGuest?button('signout','Sign out','secondary'):'');
-  app.innerHTML=heading('Your Profile','<span class="pale-pill">'+icon('sparkle',15)+html(p.type)+'</span>')+identity+about+prompt+gallery+discovery+
+  app.innerHTML=heading('Your Profile')+identity+about+prompt+gallery+discovery+
     '<section class="profile-section"><h2>Account</h2><p>'+html(accountInfo)+'</p><div class="btn-row">'+accountActions+'</div></section>';
 }
 function editProfile(){
@@ -288,6 +287,28 @@ function signUp(initial=null){
   cleanupPage=mountOnboarding(app,{accountStore:store,initialAccount:initial,onResume:enter,
     onComplete:async profile=>enter(await store.saveProfile(profile))});
 }
+async function openDemoSetup() {
+  const existing=await store.current();
+  if(existing?.isGuest && existing.profile?.type && location.hash==='#app' && history.state?.byChanceSeat===sessionKey){
+    await enter(existing);
+    return;
+  }
+  if(existing && !existing.isGuest)throw Error('Start a fresh two-phone demo to use a demo profile.');
+  const defaults=getDemoPersona(seat);
+  const profile=existing?.profile || defaults;
+  clearPage();
+  cleanupPage=mountDemoProfileSetup(app,{
+    profile:{...profile,gender:defaults.gender,showMe:defaults.showMe},
+    lockPreferences:true,
+    onCreate:async draft=>{
+      const saved=await saveDemoSeat(store,{...draft,gender:defaults.gender,showMe:defaults.showMe});
+      await enter(saved);
+      // A reload within this visit can resume an active match or call.
+      // Opening the shared invitation again always starts at the prefilled form.
+      history.replaceState({byChanceSeat:sessionKey},'',location.pathname+location.search+'#app');
+    }
+  });
+}
 async function signOut(){
   await store.signOut();
   location.reload();
@@ -335,11 +356,7 @@ async function boot(){
     const response=await fetch('/api/config',{cache:'no-store'});if(!response.ok)throw Error('The service could not be reached.');
     config=await response.json();store=await createAccountStore({...config,sessionKey});
     if(pair){
-      const persona=getDemoPersona(seat);
-      const status=app.querySelector('[role="status"] p');
-      if(status)status.textContent='Opening '+persona.name+'’s demo profile…';
-      const seeded=await initializeDemoSeat(store,()=>persona);
-      await enter(seeded);
+      await openDemoSetup();
       return;
     }
     const initial=await store.current();

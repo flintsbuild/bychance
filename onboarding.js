@@ -63,12 +63,16 @@ function collect(form, draft) {
   };
 }
 
-function page(container, options, editing) {
+function page(container, options, mode) {
+  const editing = mode === 'edit';
+  const demoSetup = mode === 'demo';
+  const standaloneProfile = editing || demoSetup;
+  const complete = demoSetup ? options.onCreate : editing ? options.onSave : options.onComplete;
   let account = options.initialAccount || null;
   let lastEmail = '';
-  const draft = createDraft((editing ? options.profile : options.initialProfile || account?.profile) || {});
+  const draft = createDraft((standaloneProfile ? options.profile : options.initialProfile || account?.profile) || {});
   const root = document.createElement('section');
-  root.className = 'bc-onboard';
+  root.className = demoSetup ? 'bc-onboard ob-demo-setup' : 'bc-onboard';
   container.replaceChildren(root);
   let busy = false;
   let cancelled = false;
@@ -199,7 +203,7 @@ function page(container, options, editing) {
   function quiz() {
     quizCleanup = mountQuiz(root, {
       onCancel:() => { quizCleanup?.(); if (!cancelled) details(); },
-      finishLabel:editing ? 'Save profile' : 'Start discovering',
+      finishLabel:demoSetup ? 'Create profile' : editing ? 'Save profile' : 'Start discovering',
       onType:async type => {
         if (cancelled) return;
         draft.type = type;
@@ -207,7 +211,7 @@ function page(container, options, editing) {
           ...draft, age:Number(draft.age), handle:draft.handle.toLowerCase(), photo:draft.photos[0] || '',
           photos:[...draft.photos], interests:[...new Set(draft.interests.split(',').map(item => item.trim()).filter(Boolean))]
         };
-        await (editing ? options.onSave : options.onComplete)?.(profile, account);
+        await complete?.(profile, account);
       }
     });
     root.scrollIntoView({block:'start'});
@@ -216,7 +220,7 @@ function page(container, options, editing) {
   let preferenceChosen = Boolean(draft.showMe);
   function preferenceFields(form) {
     const group = form.querySelector('.ob-preferences');
-    if (editing && options.lockPreferences) {
+    if (standaloneProfile && options.lockPreferences) {
       const facts = document.createElement('p');
       facts.className = 'ob-fixed-preferences';
       facts.textContent = (genders[draft.gender] || 'Gender unspecified') + ' · Discovering ' +
@@ -254,39 +258,38 @@ function page(container, options, editing) {
   }
 
   function details() {
-    const form = heading(editing ? 'Edit your profile.' : 'Make it yours.',
-      editing ? 'Choose what appears on your profile.' : 'Add your photos and a few things someone could ask you about.',
-      editing ? 'Profile' : 'Your profile', editing ? options.onCancel : identity);
+    const form = demoSetup
+      ? heading('Create your profile.', 'Use this demo profile as it is, or change the details before you meet someone.', 'Two-person demo', options.onCancel)
+      : heading(editing ? 'Edit your profile.' : 'Make it yours.',
+        editing ? 'Choose what appears on your profile.' : 'Add your photos and a few things someone could ask you about.',
+        editing ? 'Profile' : 'Your profile', editing ? options.onCancel : identity);
     form.innerHTML = (editing ? identityFields : '') + profileFields;
+    if (demoSetup) form.querySelector('fieldset').insertAdjacentHTML('afterend',identityFields);
     preferenceFields(form);
     const prompt = form.elements.prompt;
     for (const text of new Set([...prompts, draft.prompt])) prompt.add(new Option(text,text));
     bindFields(form, draft);
 
-    if (editing) {
-      const row = document.createElement('div');
-      row.className = 'ob-type';
-      const type = document.createElement('strong');
-      type.textContent = 'Personality · ' + (draft.type || 'Take the quiz');
+    if (standaloneProfile) {
       const retake = document.createElement('button');
       retake.type = 'submit';
       retake.name = 'retake';
       retake.className = 'ob-text';
-      retake.textContent = 'Retake quiz';
-      row.append(type,retake);
-      form.append(row);
+      retake.textContent = 'Update quiz answers';
+      form.append(retake);
     }
 
-    addActions(form, editing ? 'Save changes' : 'Take the personality quiz', async profile => {
-      if (editing) {
-        await options.onSave?.(profile);
+    const actionLabel = demoSetup ? 'Create profile' : editing ? 'Save changes' : 'Take the quiz';
+    addActions(form, actionLabel, async profile => {
+      if (standaloneProfile) {
+        await complete?.(profile);
       } else {
         // Keep drafts editable when the quiz back button returns here.
         Object.assign(draft,profile,{interests:profile.interests.join(', ')});
         quiz();
       }
     });
-    if (editing) {
+    if (standaloneProfile) {
       const normalSubmit = form.onsubmit;
       form.onsubmit = event => {
         if (event.submitter?.name !== 'retake') return normalSubmit(event);
@@ -387,7 +390,7 @@ function page(container, options, editing) {
     root.scrollIntoView({block:'start'});
   }
 
-  if (editing) details();
+  if (standaloneProfile) details();
   else if (account?.profile?.type && options.onResume) {
     Promise.resolve().then(() => { if (!cancelled) return options.onResume(account); }).catch(error => {
       if (!cancelled) authenticate('signin',error?.message || 'Please sign in again.');
@@ -399,9 +402,13 @@ function page(container, options, editing) {
 }
 
 export function mountOnboarding(container, options = {}) {
-  return page(container, options, false);
+  return page(container, options, 'signup');
 }
 
 export function mountProfileEditor(container, options = {}) {
-  return page(container, options, true);
+  return page(container, options, 'edit');
+}
+
+export function mountDemoProfileSetup(container, {lockPreferences = true, ...options} = {}) {
+  return page(container, {...options, lockPreferences}, 'demo');
 }

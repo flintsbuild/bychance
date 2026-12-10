@@ -23,7 +23,7 @@
 .bcq-progress { display: flex; width: 100%; gap: 4px; margin: 4px 0 26px; }
 .bcq-progress span { height: 4px; flex: 1; border-radius: 4px; background: #e2d9e7; }
 .bcq-progress .bcq-filled { background: var(--bcq-plum); }
-.bcq-counter, .bcq-type { font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.bcq-counter { font-size: 12px; font-weight: 700; letter-spacing: .06em; }
 .bc-quiz h1 {
   margin: 12px 0 24px;
   color: var(--bcq-plum);
@@ -41,8 +41,8 @@
 .bcq-option:active, .bcq-selected { background: #f0e5f6; border-color: var(--bcq-plum); }
 .bcq-selected::after { background: var(--bcq-plum); box-shadow: inset 0 0 0 4px #f0e5f6; }
 .bcq-result { padding: 42px 26px; color: var(--bcq-plum); background: #eee4f6; border: 1px solid #e0d2ea; border-radius: 26px; }
-.bcq-type { display: inline-flex; padding: 5px 11px; border-radius: 20px; background: var(--bcq-plum); color: #fff7f9; }
-.bcq-result h1 { margin: 24px 0 14px; }
+.bcq-result h1 { margin: 0 0 14px; }
+.bcq-result + .bcq-primary { margin-top: 20px; }
 .bcq-result p, .bcq-sub, .bcq-note { margin: 0; color: var(--bcq-muted); line-height: 1.6; }
 .bcq-note { margin: 18px 2px 24px; font-size: 14px; }
 .bcq-sub { margin: -12px 0 16px; }

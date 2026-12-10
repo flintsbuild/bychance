@@ -217,9 +217,9 @@ async function uploadedDemoPhoto(source) {
   throw new Error("The demo photo is too large.");
 }
 
-// A private presentation seat has its own guest identity. A refresh restores the
-// editable Postgres profile instead of replacing the user's changes with the cast.
-export async function initializeDemoSeat(store, makeProfile) {
+// Seat links can preview their local defaults without creating an account.
+// Only the form submission writes photos and profile details to the dedicated guest.
+export async function saveDemoSeat(store, profile) {
   const params = new URLSearchParams(location.search);
   const pair = params.get("pair");
   const seat = params.get("seat");
@@ -227,14 +227,12 @@ export async function initializeDemoSeat(store, makeProfile) {
     store.sessionKey !== "seeded:"+pair+"-"+seat) {
     throw new Error("Open a private demo seat link to continue.");
   }
-  async function initialize() {
+  async function save() {
     const account = await store.current(true) || await store.enterDemo();
     if (!account.isGuest) throw new Error("Start a fresh two-phone demo to use a demo profile.");
-    if (account.profile?.type) return account;
-    const profile = typeof makeProfile === "function" ? await makeProfile() : makeProfile;
-    const sources = profile?.photos?.length ? profile.photos : [profile?.photo];
+    const sources = profile.photos ?? (profile.photo ? [profile.photo] : []);
     const photos = await Promise.all(sources.slice(0,3).map(uploadedDemoPhoto));
-    return store.saveProfile({ ...profile, photos, photo:photos[0] });
+    return store.saveProfile({...profile, photos, photo:photos[0] || ""});
   }
-  return globalThis.navigator?.locks ? navigator.locks.request("bc-seed:"+store.sessionKey,initialize) : initialize();
+  return globalThis.navigator?.locks ? navigator.locks.request("bc-seed:"+store.sessionKey, save) : save();
 }

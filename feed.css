@@ -12,7 +12,6 @@
 .bcf-front{position:absolute;bottom:18px;left:clamp(18px,5vw,25px);right:16px;color:white}
 .bcf-name{color:inherit;font:400 clamp(39px,10vw,52px)/1 'Instrument Serif',Georgia,serif;margin:0 0 6px;letter-spacing:-.045em;text-shadow:0 1px 3px #20132245;overflow-wrap:anywhere}
 .bcf-meta{font-size:14px;display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.2}
-.bcf-type{border:1px solid #ffffffa1;font:600 11px/1.1 'DM Sans',system-ui,sans-serif;letter-spacing:.035em;padding:4px 7px;border-radius:30px;margin-left:4px}
 .bcf-info{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:15px 18px 16px}
 .bcf-bio{font:400 14px/1.46 'DM Sans',system-ui,sans-serif;margin:0;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .bcf-more,.bcf-close{appearance:none;display:inline-flex;align-items:center;cursor:pointer;color:var(--bcf-ink);background:transparent;border:0;padding:0;font:600 13px/1.2 'DM Sans',system-ui,sans-serif}
@@ -49,7 +48,3 @@
 .bcf-thumb{display:grid;place-items:center;background:#fffaf3;border:2px solid transparent;cursor:pointer;padding:2px;width:51px;height:51px;border-radius:10px}
 .bcf-thumb img{width:100%;height:100%;border-radius:6px;object-fit:cover}
 .bcf-thumb[aria-pressed=true]{border-color:var(--bcf-ink)}
-.bcf-fit{margin:18px 0 0;padding:15px 16px;border-radius:14px;background:#ece5f1;color:#443548}
-.bcf-fit h3{margin:0 0 6px;font:600 15px/1.25 'DM Sans',system-ui,sans-serif}
-.bcf-fit-types{font:600 12px/1.4 'DM Sans',system-ui,sans-serif;color:#65546c}
-.bcf-fit p{margin:7px 0 0;font-size:14px;line-height:1.5}

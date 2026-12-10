@@ -171,26 +171,6 @@ function photoGallery(person) {
   gallery.append(image,thumbs);
   return gallery;
 }
-function personalityFit(me,person) {
-  const mine=String(me.type||'').toUpperCase();
-  const theirs=String(person.type||'').toUpperCase();
-  if(![mine,theirs].every(type=>/^[IE][NS][FT][PJ]$/.test(type)))return null;
-  let reason;
-  if(mine[1]===theirs[1]) {
-    reason=mine[1]==='N'?'You both tend to notice patterns and possibilities, which gives you a natural place to start a conversation.':'You both tend to notice the details. Swapping stories about a place or experience could be an easy opener.';
-  } else if(mine[0]!==theirs[0]) {
-    reason='One of you tends to think out loud and the other likes a moment to reflect. Those different rhythms can leave room for both perspectives.';
-  } else if(mine[2]!==theirs[2]) {
-    reason='One of you starts with the reasoning behind a choice, while the other starts with how people feel about it. Each brings a different question to the conversation.';
-  } else if(mine[3]!==theirs[3]) {
-    reason='One of you likes a plan, while the other enjoys keeping options open. A loosely planned date could suit both styles.';
-  } else {
-    reason=mine[0]==='I'?'You both tend to prefer quieter conversations. A one-on-one call could be a comfortable way to meet.':'You both tend to think things through in conversation. Sharing a new idea could be an easy way to break the ice.';
-  }
-  const section=node('section','bcf-fit');
-  section.append(node('h3','','Personality fit'), node('div','bcf-fit-types','You · '+mine+'   /   '+person.name+' · '+theirs), node('p','',reason));
-  return section;
-}
 function button(label,cls,symbol) {
   const el=node('button',cls);
   el.type='button';
@@ -229,8 +209,8 @@ export function mountFeed(container, {me={}, peer=null, candidates=[], scope, id
     top.append(badge,closer);
     const image=photoGallery(person);
     const title=node('h2','',person.name+', '+person.age);
-    const meta=node('p','bcf-details-meta',[person.location,person.type].filter(Boolean).join(' · '));
-    body.append(top,image,title,meta);
+    body.append(top,image,title);
+    if(person.location)body.append(node('p','bcf-details-meta',person.location));
     if(person.bio)body.append(node('p','bcf-details-bio',person.bio));
     if(person.interests?.length) {
       const tags=node('ul','bcf-tags');tags.setAttribute('aria-label','Interests');
@@ -240,8 +220,6 @@ export function mountFeed(container, {me={}, peer=null, candidates=[], scope, id
     if(person.prompt && person.answer) {
       const quote=node('div','bcf-quote');quote.append(node('h3','',person.prompt),node('p','',person.answer));body.append(quote);
     }
-    const fit=personalityFit(me,person);
-    if(fit)body.append(fit);
     dialog.append(body);
     const active=dialog;
     dialog.addEventListener('close',()=>{active.remove();if(dialog===active)dialog=null;},{once:true});
@@ -279,7 +257,6 @@ export function mountFeed(container, {me={}, peer=null, candidates=[], scope, id
     const title=node('h2','bcf-name',person.name+', '+person.age);
     const meta=node('div','bcf-meta');
     if(person.location)meta.append(glyph('pin',15),node('span','',person.location));
-    if(person.type)meta.append(node('span','bcf-type',person.type));
     front.append(title,meta);
     cover.append(shade,badge,front);
     const info=node('div','bcf-info');

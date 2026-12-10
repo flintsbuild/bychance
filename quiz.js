@@ -11,24 +11,7 @@ const QUESTIONS = [
   { ask: 'You leave a great first date remembering…', choices: [['S', 'The little things they said and did'], ['N', 'The places our conversation could go next']] }
 ];
 
-const TYPE_STORIES = {
-  ENFJ: ['The encourager', 'You notice what lights someone up and give them room to shine.'],
-  ENFP: ['The spark', 'A good question can take you anywhere. You love discovering the unexpected in someone.'],
-  ENTJ: ['The instigator', 'You turn good ideas into plans and appreciate someone who challenges you.'],
-  ENTP: ['The explorer', 'You follow your curiosity and enjoy a conversation that takes an unexpected turn.'],
-  ESFJ: ['The host', 'You make people feel welcome and remember the small things that matter.'],
-  ESFP: ['The improviser', 'You find fun in ordinary moments and love having someone along for the ride.'],
-  ESTJ: ['The organizer', 'You show that you care by following through and making time for people.'],
-  ESTP: ['The adventurer', 'You like finding out as you go. Shared experiences bring you close to someone.'],
-  INFJ: ['The listener', 'You look for meaning in the little things and enjoy getting past small talk.'],
-  INFP: ['The dreamer', 'You open up through shared values, imagination, and honest conversations.'],
-  INTJ: ['The visionary', 'You think a few steps ahead and light up when someone gets curious with you.'],
-  INTP: ['The thinker', 'You enjoy following an intriguing question wherever it takes you.'],
-  ISFJ: ['The steady heart', 'You build trust through thoughtful gestures and the details you remember.'],
-  ISFP: ['The observer', 'You notice beauty in everyday life and connect through the things you do together.'],
-  ISTJ: ['The anchor', 'You appreciate clarity and show people they can count on you.'],
-  ISTP: ['The maker', 'You enjoy exploring at your own pace and connecting over a shared activity.']
-};
+const validType = type => typeof type === 'string' && /^[EI][SN][TF][JP]$/.test(type);
 
 export function scoreAnswers(answers) {
   return ['EI', 'SN', 'TF', 'JP'].map(pair => {
@@ -40,7 +23,7 @@ export function scoreAnswers(answers) {
 
 // A playful preference heuristic for ordering introductions in the demo.
 export function compatibility(typeA, typeB) {
-  if (!Object.hasOwn(TYPE_STORIES, typeA) || !Object.hasOwn(TYPE_STORIES, typeB)) return 0;
+  if (!validType(typeA) || !validType(typeB)) return 0;
   return 58 + (typeA[0] !== typeB[0] ? 11 : 6) + (typeA[1] === typeB[1] ? 14 : 3)
     + (typeA[2] !== typeB[2] ? 7 : 5) + (typeA[3] !== typeB[3] ? 7 : 4);
 }
@@ -87,7 +70,7 @@ export function mountQuiz(container, {onComplete, onCancel, onType, finishLabel 
   let busy = false;
   const root = document.createElement('section');
   root.className = 'bc-quiz';
-  root.setAttribute('aria-label', 'Personality quiz and profile');
+  root.setAttribute('aria-label', 'Quiz and profile');
   container.replaceChildren(root);
 
   function frame(label, back) {
@@ -104,7 +87,7 @@ export function mountQuiz(container, {onComplete, onCancel, onType, finishLabel 
   }
 
   function question(focus = true) {
-    const content = frame('Personality quiz', () => {
+    const content = frame('About you', () => {
       if (step === 0) return onCancel?.();
       step -= 1;
       question();
@@ -138,12 +121,8 @@ export function mountQuiz(container, {onComplete, onCancel, onType, finishLabel 
 
   function showResult() {
     const type = scoreAnswers(answers);
-    const [name, story] = TYPE_STORIES[type];
-    const content = frame('Your personality', () => { step = QUESTIONS.length - 1; question(); });
-    content.innerHTML = '<div class="bcq-result"><span class="bcq-type"></span><h1></h1><p></p></div><p class="bcq-note">Your answers help us suggest someone to meet. Think of your type as a conversation starter.</p><button class="bcq-primary" type="button">Create my profile <span aria-hidden="true">→</span></button>';
-    content.querySelector('.bcq-type').textContent = type;
-    content.querySelector('h1').textContent = name;
-    content.querySelector('.bcq-result p').textContent = story;
+    const content = frame('About you', () => { step = QUESTIONS.length - 1; question(); });
+    content.innerHTML = '<div class="bcq-result"><h1>Quiz complete.</h1><p>Your answers help us suggest people to meet.</p></div><button class="bcq-primary" type="button">Create my profile <span aria-hidden="true">→</span></button>';
     const next = content.querySelector('button');
     if (onType) {
       next.textContent = finishLabel;
@@ -156,7 +135,7 @@ export function mountQuiz(container, {onComplete, onCancel, onType, finishLabel 
         next.disabled = true;
         error.textContent = '';
         try { await onType(type); }
-        catch (err) { error.textContent = err?.message || 'Couldn’t save your result. Try again.'; }
+        catch (err) { error.textContent = err?.message || 'Couldn’t save your answers. Try again.'; }
         finally { next.disabled = false; }
       };
     } else {

@@ -88,9 +88,8 @@ export function mountDeck(container, {me = {}, peer, seat = '', pair = '', onPee
     const info = node('div', 'bcd-info');
     const name = node('h2', 'bcd-name', [person.name, person.age].filter(Boolean).join(', '));
     name.tabIndex = -1;
-    const details = [person.location, person.type].filter(Boolean);
     info.append(name);
-    if (details.length) info.append(node('p','bcd-meta',details.join('  ·  ')));
+    if (person.location) info.append(node('p','bcd-meta',person.location));
     if (person.bio) info.append(node('p', 'bcd-bio', person.bio));
     if (Array.isArray(person.interests) && person.interests.length) {
       const tags = node('ul','bcd-interests');

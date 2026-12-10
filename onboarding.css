@@ -41,7 +41,6 @@
 .ob-notice { background:#ebe1f3; color:#493251; padding:10px 12px; border-radius:12px; }
 .ob-error:empty,.ob-notice:empty { display:none; }
 .ob-text { background:none; border:none; padding:5px; }
-.ob-type { display:flex; align-items:center; justify-content:space-between; padding:12px; border:1px solid #d7c7dd; border-radius:12px; background:#eee4f5; font-size:14px; }
 .ob-auth-switch, .ob-guest-note { text-align:center; font-size:14px; }
 .ob-form .ob-guest-note { margin:-13px 0 0; }
 .ob-auth-art { height:clamp(85px,16svh,145px); border:1px solid #a290a1; background:#e9dcf5; border-radius:17px; overflow:hidden; }
@@ -57,3 +56,8 @@
 .ob-preferences legend { margin-bottom:4px; }
 .ob-preferences .ob-hint,.ob-fixed-preferences { grid-column:1/-1; }
 .ob-fixed-preferences { margin:0; color:var(--ob-muted); }
+
+.ob-demo-setup .ob-photos { grid-template-columns:repeat(auto-fit,minmax(84px,1fr)); }
+.ob-demo-setup .ob-photo { aspect-ratio:1.05; max-height:174px; }
+.ob-demo-setup .ob-photo:only-child { aspect-ratio:1.45; }
+.ob-demo-setup .ob-primary { position:sticky; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:1; }

@@ -2,7 +2,7 @@
 
 [Open By Chance](https://by-chance-social-club.flintbuilds.chatgpt.site/) on a phone to create a profile, discover people by personality, and see your matches. The live app uses Supabase Auth, PostgreSQL and Realtime.
 
-Choose a username, gender and discovery preference, add up to three photos and a conversation prompt, then answer ten multiple-choice questions. The **Swipe** tab shows one profile at a time. You can keep browsing after a match and revisit connections in Matches. The rehearsal feed includes fictional people with generated portraits. Their simulated responses are separate from real mutual likes and calls.
+Choose a username, gender and discovery preference, add up to three photos and a conversation prompt, then answer ten multiple-choice questions. The app uses those answers internally to order introductions. The **Swipe** tab shows one profile at a time. You can keep browsing after a match and revisit connections in Matches. The rehearsal feed includes fictional people with generated portraits. Their simulated responses are separate from real mutual likes and calls.
 
 Real profiles enter a private directory once published. The service checks the current access token with Supabase, filters for reciprocal discovery preferences, then recommends people by personality. Both people receive an invitation after they like each other. A match can receive up to three randomly timed opportunities for a three-minute video call. The two-person invitation route isolates the participants in a dedicated room.
 
@@ -53,9 +53,11 @@ Use two phones with camera and microphone permissions on an HTTPS origin. Give e
 node -e "const id=crypto.randomUUID(); for(const seat of ['a','b']) console.log('https://by-chance-social-club.flintbuilds.chatgpt.site/?pair='+id+'&seat='+seat)"
 ```
 
-Open seat **a** on the first phone to play Maya Rivera and seat **b** on the second to play Leo Park. The first opening saves the fictional person’s completed profile, three pictures and personality type in a dedicated guest account, then opens **Swipe**. Maya’s feed shows men, and Leo’s feed shows women. Refreshing the same browser restores that guest. For another pair of browsers, generate two fresh links. Ordinary signup at the base URL still lets a new person create their own profile and take the quiz.
+Open seat **a** on one phone and seat **b** on the other. Each link starts at **Create profile** with a different fictional person filled in: Maya Rivera or Leo Park. Review or edit the name, three photos, bio, interests and conversation prompt. The demo includes quiz answers that the app uses internally to rank introductions. Tap **Create profile** to save the profile in that browser’s dedicated guest account and open **Swipe**. Maya’s feed shows men, and Leo’s shows women.
 
-After both seats open, like each other on **Swipe**. Open the connection in **Matches** and tap **Open a demo chance** to send the invitation immediately. Keep both pages open and allow camera and microphone access. The shared three-minute timer starts when both people join. Either person can hang up early. Leave all three invitations unanswered to see the connection close.
+Refreshing inside the app resumes the current session. Opening the original seat link again returns to the form with that browser’s saved profile. Generate a fresh pair of links for another rehearsal. At the base URL, ordinary signup lets a new member build their own profile and take the quiz.
+
+After both participants create their profiles, like each other on **Swipe**. Open the connection in **Matches** and tap **Open a demo chance** to send the invitation immediately. Keep both pages open and allow camera and microphone access. The shared three-minute timer starts when both people join. Either person can hang up early. Leave all three invitations unanswered to see the connection close.
 
 For alerts after a page closes, see [hosted Web Push setup](supabase/push/README.md). Video travels between browsers over WebRTC. Some networks require a TURN relay. The personality score is a playful compatibility estimate.
 

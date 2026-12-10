@@ -78,6 +78,7 @@ async function getCard(bucket, id, ref) {
   const profile=await object.json();
   // The service applies discovery preferences; only the profile itself is shared.
   delete profile.showMe;
+  delete profile.type;
   return {...profile,id};
 }
 
