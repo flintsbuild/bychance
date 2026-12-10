@@ -2,6 +2,8 @@
 
 By Chance is a mobile dating prototype for two people. Each person answers ten quick personality questions. They see one introduction at a time, can like or pass, and get a match when both choose each other. A match opens a chance to talk on video for three minutes.
 
+Normal signup introduces the person to a compatible participant already waiting, using waiting time to break ties. A participant sees one introduction at a time and can return to their current room. Private invitations and the two-person demo keep their participants together.
+
 ## Run locally
 
 Use Node.js 22.12 or later. The browser client is included in this repository.
@@ -19,7 +21,7 @@ Supabase Auth gives each browser session an anonymous identity. PostgreSQL store
 ### Hosted Supabase project
 
 1. Enable **Allow anonymous sign-ins** in the project's Authentication settings.
-2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow.
+2. Run the SQL in `supabase/migrations` in filename order using the project's SQL Editor or your usual migration workflow. The initial migration includes discovery. If you already installed an earlier version that lacks the `bc_find_match` function, apply `supabase/upgrades/open-discovery.sql` once.
 3. Copy the project URL and its publishable key (or legacy anon key). Start the app with both values in its environment.
 
 ```sh
