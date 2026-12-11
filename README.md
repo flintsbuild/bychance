@@ -45,6 +45,12 @@ node server.mjs
 
 The script starts PostgreSQL, GoTrue, PostgREST, Realtime and an HTTP gateway. It generates credentials outside the checkout and runs the migration. The app proxies Supabase requests and WebSockets through its own origin. The local gateway listens on port 54321. Keep the generated state directory for later runs.
 
+## Hackathon submission
+
+[View the five-slide pitch](https://by-chance-social-club.flintbuilds.chatgpt.site/pitch), [download the PDF](pitch/By-Chance.pdf), or [download the editable PowerPoint](pitch/By-Chance.pptx). The pitch page shows all slides in order for scrolling, supports fullscreen presentation, and includes the original slide text.
+
+For a fresh demo, [open Maya on phone one](https://by-chance-social-club.flintbuilds.chatgpt.site/pitch/maya) and [open Leo on phone two](https://by-chance-social-club.flintbuilds.chatgpt.site/pitch/leo). Type Maya’s eight-character room code into Leo’s phone, or use **Copy Leo’s invite**. Each independent Maya launch generates a fresh pair, so multiple judging teams can try the app at the same time.
+
 ## Rehearse the two-person flow
 
 Use two phones with camera and microphone permissions on an HTTPS origin. Give each participant a separate seat link with the same new, unguessable pair ID. For example, generate a fresh pair of links with this command.

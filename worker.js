@@ -4,6 +4,7 @@ import { handleApi } from './site-backend/api.js';
 
 // The public installation uses Supabase Auth, PostgreSQL and Realtime.
 // A separate deployment can opt into the D1 room simulator for offline rehearsals.
+const pitchPages = new Map([['/pitch','/pitch/index.html'],['/pitch/maya','/pitch/maya.html'],['/pitch/leo','/pitch/leo.html']]);
 const hostedProject='https://azjrvtxuttsmyutqjldv.supabase.co';
 const hostedPublishableKey='sb_publishable_Vy7ZHI40-jxhWRCXooSAJA_uPt6EdbN';
 export default {
@@ -18,7 +19,8 @@ export default {
    return Response.json({backend:'supabase',directory:Boolean(env.BUCKET),url:env.SUPABASE_URL||hostedProject,key:env.SUPABASE_ANON_KEY||hostedPublishableKey,vapidPublicKey:env.VAPID_PUBLIC_KEY||''},{headers:{'Cache-Control':'no-store'}});
   }
   if(!['HEAD','GET'].includes(request.method))return new Response(null,{status:405});
-  const entry=assets[path==='/'?'/index.html':path];
+  const resource=path==='/'?'/index.html':pitchPages.get(path.replace(/\/$/,'')) || path;
+  const entry=assets[resource];
   if(!entry)return new Response('Page not found',{status:404});
   const [type,encoded]=entry;
   const content=request.method==='HEAD'?null:Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));

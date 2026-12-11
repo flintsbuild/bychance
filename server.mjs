@@ -12,7 +12,9 @@ const pairs = new Map();
 const lifetime = 24 * 60 * 60 * 1000;
 const codePattern = /^[A-Z2-9]{8}$/;
 const pairPattern = /^[A-Za-z0-9_-]{12,128}$/;
+const pitchPages = new Map([['/pitch','pitch/index.html'],['/pitch/maya','pitch/maya.html'],['/pitch/leo','pitch/leo.html']]);
 const types = {
+  '.pdf':'application/pdf', '.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.gif':'image/gif',
@@ -146,11 +148,11 @@ function proxyOptions(req, url) {
 
 async function serveFile(req, res, url) {
   if (req.method !== 'GET' && req.method !== 'HEAD') fail(405, 'Method not allowed.');
-  const file = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).slice(1);
+  const file = url.pathname === '/' ? 'index.html' : pitchPages.get(url.pathname.replace(/\/$/,'')) || decodeURIComponent(url.pathname).slice(1);
   const parts = file.split('/');
   const ext = extname(file).toLowerCase();
   const allowed = parts.length === 1 ? (file === 'index.html' || ['favicon.svg','favicon.ico'].includes(file) || ['.js','.css','.webmanifest'].includes(ext))
-    : ['assets','vendor','fonts','images','public'].includes(parts[0]);
+    : ['assets','vendor','fonts','images','public','pitch'].includes(parts[0]);
   if (!allowed || !types[ext] || parts.some(p => !p || p.startsWith('.') || p.includes('\\'))) fail(404, 'File not found.');
   const source = await realpath(join(root, file)).catch(() => fail(404, 'File not found.'));
   if (relative(root,source).split(sep)[0] === '..') fail(404, 'File not found.');

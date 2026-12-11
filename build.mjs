@@ -24,7 +24,7 @@ async function collectAssets(directory) {
     else if (types[extname(item.name)] && !item.name.includes('original')) files.add(path);
   }
 }
-for (const directory of ['images','fonts','vendor']) await collectAssets(directory);
+for (const directory of ['images','fonts','vendor','pitch']) await collectAssets(directory);
 
 // Resolve browser imports from actual entrypoints, including dynamic imports.
 // Browser modules are served at their original URLs to preserve import.meta.url.
